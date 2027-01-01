@@ -250,22 +250,27 @@ import SwiftUI
         // Preserve later edits, and keep our records across an unreadable switch list.
         precondition(switches.apply(hidden: ["a.app"]) && switches.mend("a.app"))
         let other = ["bundle": ["_0": "later.helper"]]
+        precondition(Pill.hush(["new"]))
         seed(Data([0]))
-        precondition(!cloche.restoreSettings())
+        precondition(!cloche.restoreSettings() && Pill.saved() == ["existing"])
         seed(encoded([id, ["isAllowed": false, "menuItemLocations": [helper, id, other], "other": 8] as [String: Any]]))
         precondition(cloche.restoreSettings())
         let expected = encoded([id, ["isAllowed": true, "menuItemLocations": [helper, other], "other": 8] as [String: Any]])
         precondition(switches.read()!.matches(expected))
 
         // macOS can drop and recreate an entry, even between two reads. Its own location must stay.
-        let replacement = encoded([id, ["isAllowed": true, "menuItemLocations": [id]] as [String: Any]])
         for sawDrop in [false, true] {
             seed(initial)
             precondition(switches.apply(hidden: ["a.app"]) && switches.mend("a.app"))
             seed(encoded([]))
-            if sawDrop { precondition(switches.apply(hidden: [])) }
-            seed(replacement)
-            precondition(SwitchList().restoreAll() && switches.read()!.matches(replacement))
+            if sawDrop {
+                precondition(!cloche.restoreSettings() && switches.ledger.contains("a.app"))
+            }
+            // Even an identical list belongs to macOS after an observed disappearance.
+            let locations = sawDrop ? [helper, id] : [id]
+            seed(encoded([id, ["isAllowed": false, "menuItemLocations": locations] as [String: Any]]))
+            let visible = encoded([id, ["isAllowed": true, "menuItemLocations": locations] as [String: Any]])
+            precondition(SwitchList().restoreAll() && switches.read()!.matches(visible))
         }
 
         // If macOS extended our new switch, retain its metadata and restore visibility.
@@ -286,6 +291,9 @@ import SwiftUI
         let existing = SwitchDocument(initial)!.adding(Pill.agent)!
         seed(existing)
         precondition(!switches.adoptPill() && switches.apply(hidden: [Pill.agent]))
+        seed(initial)
+        precondition(!cloche.restoreSettings() && switches.ledger.contains(Pill.agent))
+        seed(SwitchDocument(existing)!.setting([Pill.agent: false])!)
         precondition(cloche.restoreSettings() && switches.read()!.matches(existing))
         precondition(cloche.restoreSettings())
         print("CLEANUP PASSED")

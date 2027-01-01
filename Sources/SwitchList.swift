@@ -170,6 +170,7 @@ final class SwitchList {
     private func write(_ changes: [String: Bool], in doc: SwitchDocument, undoing undo: [String: [Any]] = [:]) -> Bool {
         guard !changes.isEmpty || !undo.isEmpty else { return true }
         guard let data = doc.setting(changes, undoing: undo) else { return false }
+        if changes.isEmpty && doc.matches(data) { return true }
         CFPreferencesSetValue(Self.key, data as CFData, Self.domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
         guard CFPreferencesSynchronize(Self.domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost), let after = read() else { return false }
         return after.matches(data)
@@ -189,12 +190,23 @@ final class SwitchList {
         for o in mine.subtracting(want) where state[o] == false { changes[o] = true }
         let off = changes.filter { !$0.value }.map(\.key)
         ledger = mine.union(off)
-        // Once a switch disappears we no longer own its locations, even if the same ID returns.
-        let recorded = additions
+        // Forget a missing app's old location even if a different switch fails to restore.
+        // Its visibility record must survive until we can actually turn the icon back on.
+        var recorded = additions
+        let missing = recorded.keys.filter { $0 != Pill.agent && state[$0] == nil }
+        if !missing.isEmpty {
+            for owner in missing { recorded.removeValue(forKey: owner) }
+            additions = recorded
+        }
         let undo = recorded.filter { !want.contains($0.key) }
         guard write(changes, in: doc, undoing: undo) else { return false }
-        // Retire visibility first so an interrupted cleanup can still recognize a removed switch.
-        ledger = ledger.filter { want.contains($0) || (state[$0] == nil && undo[$0] == nil) }
+        // Only a switch we created ourselves is fully restored by its absence.
+        let removingOwnSwitch = undo[Pill.agent] != nil
+        ledger = ledger.filter { owner in
+            if want.contains(owner) { return true }
+            if owner == Pill.agent && removingOwnSwitch { return false }
+            return state[owner] == nil
+        }
         if !undo.isEmpty { additions = recorded.filter { want.contains($0.key) } }
         return true
     }
