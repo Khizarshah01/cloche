@@ -47,7 +47,7 @@ import SwiftUI
                 w.setFrameOrigin(NSPoint(x: s.frame.minX + 40, y: s.frame.minY + 200)); if part == "setup" { await wait(0.5); let f = w.frame; region = CGRect(x: f.minX, y: main - f.maxY, width: f.width, height: f.height); subject = w.contentView; await shot("steps") }; w.level = .floating + 1; cloche.demoReady(part == "setuppane" ? .pane : .deck); await wait(2.2); subject = w.contentView
                 let f = w.frame; region = CGRect(x: f.minX, y: main - f.maxY, width: f.width, height: f.height); await shot(part); exit(0)
             }
-            if part.hasPrefix("pane") { cloche.demoStyle(.pane); if let p = CommandLine.arguments.last, let i = NSImage(contentsOfFile: p) { let v = NSImageView(frame: bg.contentView!.bounds); v.image = i; v.imageScaling = .scaleAxesIndependently; bg.contentView = v } } else { cloche.demoStyle(.deck) }
+            if part.hasPrefix("pane") || part == "deck" { cloche.demoStyle(part == "deck" ? .deck : .pane); if let p = CommandLine.arguments.last, let i = NSImage(contentsOfFile: p) { let v = NSImageView(frame: bg.contentView!.bounds); v.image = i; v.imageScaling = .scaleAxesIndependently; bg.contentView = v } } else { cloche.demoStyle(.deck) }
             await wait(2.4)
             if part == "motion" { DeckPanel.pace = 0.07 }
             let panel = cloche.demo(at: x, screen: s), deck = panel.deck
@@ -60,6 +60,7 @@ import SwiftUI
                 for (c, n, p) in [(Suit.storage, "storage", at(190, 215)), (.memory, "memory", at(100, 285)), (.cpu, "cpu", at(100, 246)), (.network, "network", at(256, 190)), (.access, "access", at(52, 194))] {
                     deck.show(c); await wait(1.3); await shot(n); deck.hover(p); await wait(0.45); await shot(n + "_h"); deck.hover(nil)
                 }
+            case "deck": await wait(1.6); await shot("deck")
             case "pane", "panewhite":
                 let p = deck.pane, k = part == "pane" ? "p" : "w"
                 @MainActor func on(_ r: CGRect) -> CGPoint { CGPoint(x: p.home.x + r.midX, y: p.home.y + r.midY) }
