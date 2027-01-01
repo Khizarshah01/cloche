@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cloche</title>
+  <meta name="description" content="Your whole menu bar, under glass. A free and open source Mac app.">
+  <meta name="color-scheme" content="only light">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="canonical" href="https://cloche.0xrinx.in/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Cloche">
+  <meta property="og:description" content="Your whole menu bar, under glass. A free and open source Mac app.">
+  <meta property="og:url" content="https://cloche.0xrinx.in/">
+  <meta property="og:image" content="https://cloche.0xrinx.in/pictures/card.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Cloche icon, the words “Your whole menu bar, under glass.” and the app open in the corner of a MacBook.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="site.css">
+  <script type="module" src="site.js"></script>
+</head>
+
+<body>
+  <main>
+    <section class="intro">
+      <img src="pictures/icon.png" width="72" height="72" alt="">
+      <h1>Cloche</h1>
+      <p>Your whole menu bar, under glass.</p>
+      <p class="actions">
+        <a class="pill dark" href="https://github.com/Khizarshah01/cloche/releases/download/v1.0/Cloche-1.0.dmg">Download for Mac</a>
+        <a class="pill" href="https://github.com/Khizarshah01/cloche">GitHub</a>
+      </p>
+      <figure class="film">
+        <picture>
+          <source media="(max-width: 560px)" srcset="pictures/film-tall.webp">
+          <img src="pictures/film-wide.webp" alt="The corner of a MacBook. Twelve menu bar icons move under a small glass dome, and a click on the dome opens them on a sheet of glass.">
+        </picture>
+        <button type="button" aria-label="Pause the film" hidden></button>
+      </figure>
+      <p class="small">Open Cloche and your icons move under one small dome. Click it to use them. Quit it and they all go back.</p>
+    </section>
+
+    <section>
+      <h2>Two looks</h2>
+      <div class="looks">
+        <figure>
+          <img src="pictures/pane.webp" width="800" height="960" loading="lazy" alt="Pane: icons, memory, CPU, storage and network on one sheet of glass.">
+          <figcaption><b>Pane</b> Everything at once, on glass.</figcaption>
+        </figure>
+        <figure>
+          <img src="pictures/deck.webp" width="800" height="960" loading="lazy" alt="Deck: a stack of coloured cards with the icons card in front.">
+          <figcaption><b>Deck</b> One card at a time.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section>
+      <h2>Also under the dome</h2>
+      <ul class="rows">
+        <li><b>Storage</b> How much room is left.</li>
+        <li><b>Memory</b> If it’s a problem, and which app has it.</li>
+        <li><b>CPU</b> What keeps your Mac busy.</li>
+        <li><b>Network</b> If it works, who uses it and how fast it is.</li>
+        <li><b>Access</b> Which apps can control your Mac.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>What it asks for</h2>
+      <ul class="rows">
+        <li><b>Accessibility</b> To read your icons and open their menus.</li>
+        <li><b>One folder</b> Where macOS keeps its menu bar switches.</li>
+        <li><b>One file</b> Only if you turn on “Hide access alert”.</li>
+      </ul>
+      <p class="small">No account, no tracking. Apple doesn’t document those switches, so a macOS update could break the hiding.</p>
+    </section>
+
+    <section>
+      <h2>Download</h2>
+      <ul class="get">
+        <li><a href="https://github.com/Khizarshah01/cloche/releases/download/v1.0/Cloche-1.0.dmg"><b>macOS</b> 1.0, Apple silicon, 2.2 MB <span>Download</span></a></li>
+      </ul>
+      <p class="small">Free, and checked by Apple. Needs macOS 27 or later.</p>
+    </section>
+
+    <footer>
+      <a href="https://github.com/Khizarshah01/cloche">GitHub</a>
+      <a href="https://0xrinx.in">RinX</a>
+    </footer>
+  </main>
+</body>
+
+</html>
