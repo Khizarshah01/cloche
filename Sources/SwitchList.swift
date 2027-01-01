@@ -59,14 +59,35 @@ struct SwitchDocument {
         return try? PropertyListSerialization.data(fromPropertyList: raw + [id, ["isAllowed": true, "location": id, "menuItemLocations": [id]] as [String: Any]], format: .binary, options: 0)
     }
 
-    func setting(_ changes: [String: Bool]) -> Data? {
+    /// Undo only our own additions. Leave other keys and locations added since then alone.
+    func setting(_ changes: [String: Bool], undoing additions: Set<String> = []) -> Data? {
         var out = raw
-        for i in stride(from: 0, to: raw.count, by: 2) {
-            guard let owner = Self.bundleID(raw[i]), let on = changes[owner], var value = raw[i + 1] as? [String: Any] else { continue }
-            value["isAllowed"] = on
+        for i in stride(from: 0, to: raw.count, by: 2).reversed() {
+            guard let owner = Self.bundleID(raw[i]), var value = raw[i + 1] as? [String: Any] else { continue }
+            if let on = changes[owner] { value["isAllowed"] = on }
+            if additions.contains(owner) {
+                let id = ["bundle": ["_0": owner]]
+                if owner == Pill.agent {
+                    // If macOS has repurposed this entry, restore visibility but keep its new data.
+                    let original: NSDictionary = ["isAllowed": true, "location": id, "menuItemLocations": [id]]
+                    if original.isEqual(to: value), (raw[i] as? NSDictionary)?.isEqual(to: id) == true {
+                        out.removeSubrange(i...i + 1)
+                        continue
+                    }
+                } else if var places = value["menuItemLocations"] as? [Any],
+                          let index = places.lastIndex(where: { ($0 as? NSDictionary)?.isEqual(to: id) == true }) {
+                    places.remove(at: index)
+                    value["menuItemLocations"] = places
+                }
+            }
             out[i + 1] = value
         }
         return try? PropertyListSerialization.data(fromPropertyList: out, format: .binary, options: 0)
+    }
+
+    func matches(_ data: Data) -> Bool {
+        guard let expected = SwitchDocument(data) else { return false }
+        return (raw as NSArray).isEqual(to: expected.raw)
     }
 
     private static func bundleID(_ any: Any) -> String? {
@@ -81,7 +102,11 @@ final class SwitchList {
     static let folder = URL(fileURLWithPath: NSHomeDirectory())
         .appendingPathComponent("Library/Group Containers/group.com.apple.controlcenter/Library/Preferences")
     private static let file = folder.appendingPathComponent("group.com.apple.controlcenter.plist")
+    #if DEMO
+    static let domain = "com.khizar.cloche.switches.\(getpid())" as CFString
+    #else
     private static let domain = file.deletingPathExtension().path as CFString
+    #endif
     private static let key = "trackedApplications" as CFString
     private let defaults = UserDefaults.standard
     private var scoped: URL?
@@ -90,6 +115,12 @@ final class SwitchList {
     private(set) var ledger: Set<String> {
         get { Set(defaults.stringArray(forKey: "ledger") ?? []) }
         set { defaults.set(newValue.sorted(), forKey: "ledger"); defaults.synchronize() }
+    }
+
+    /// Pill.agent denotes an entire new switch. Other IDs denote one appended location.
+    private var additions: Set<String> {
+        get { Set(defaults.stringArray(forKey: "switchAdditions") ?? []) }
+        set { defaults.set(newValue.sorted(), forKey: "switchAdditions"); defaults.synchronize() }
     }
 
     init() {
@@ -132,12 +163,12 @@ final class SwitchList {
         return SwitchDocument(v)
     }
 
-    private func write(_ changes: [String: Bool], in doc: SwitchDocument) -> Bool {
-        guard !changes.isEmpty else { return true }
-        guard let data = doc.setting(changes) else { return false }
+    private func write(_ changes: [String: Bool], in doc: SwitchDocument, undoing undo: Set<String> = []) -> Bool {
+        guard !changes.isEmpty || !undo.isEmpty else { return true }
+        guard let data = doc.setting(changes, undoing: undo) else { return false }
         CFPreferencesSetValue(Self.key, data as CFData, Self.domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
         guard CFPreferencesSynchronize(Self.domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost), let after = read() else { return false }
-        return changes.allSatisfy { c in after.entries.first { $0.owner == c.key }?.allowed == c.value }
+        return after.matches(data)
     }
 
     /// Makes the system list match: every bundle ID in `hidden` off, everything else Cloche had switched off back on.
@@ -154,18 +185,25 @@ final class SwitchList {
         for o in mine.subtracting(want) where state[o] == false { changes[o] = true }
         let off = changes.filter { !$0.value }.map(\.key)
         ledger = mine.union(off)
-        guard write(changes, in: doc) else { return false }
+        // An app dropped by macOS can return later. Only our synthetic entry can simply disappear.
+        let undo = additions.subtracting(want).filter { $0 == Pill.agent || state[$0] != nil }
+        guard write(changes, in: doc, undoing: undo) else { return false }
+        if !undo.isEmpty { additions.subtract(undo) }
         // Forget entries that are back on; keep ones macOS has dropped for now.
-        ledger = ledger.filter { want.contains($0) || state[$0] == nil }
+        ledger = ledger.filter { want.contains($0) || (state[$0] == nil && !undo.contains($0)) }
         return true
     }
 
-    @discardableResult func restoreAll() -> Bool { ledger.isEmpty ? true : apply(hidden: []) }
+    @discardableResult func restoreAll() -> Bool {
+        if ledger.isEmpty && additions.isEmpty { return true }
+        return apply(hidden: []) && ledger.isEmpty && additions.isEmpty
+    }
 
     /// macOS keeps no switch for the small icon that stands in for the capsule. Give it one, so it can be turned off.
     @discardableResult
     func adoptPill() -> Bool {
         guard let data = read()?.adding(Pill.agent) else { return false }
+        additions.insert(Pill.agent)
         CFPreferencesSetValue(Self.key, data as CFData, Self.domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
         return CFPreferencesSynchronize(Self.domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
     }
@@ -175,6 +213,7 @@ final class SwitchList {
     func mend(_ bundleID: String) -> Bool {
         guard !bundleID.hasPrefix("com.apple."), let doc = read(), let o = doc.owner(of: bundleID), o == bundleID, ledger.contains(o),
               let data = doc.mended(o) else { return false }
+        additions.insert(o)
         CFPreferencesSetValue(Self.key, data as CFData, Self.domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
         return CFPreferencesSynchronize(Self.domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
     }

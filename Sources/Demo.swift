@@ -25,6 +25,7 @@ import SwiftUI
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         setvbuf(stdout, nil, _IOLBF, 0)
         DeckPanel.dark = CGDisplayIsAsleep(CGMainDisplayID()) != 0; if DeckPanel.dark { print("the display is off: own clock, off-screen pictures") }
+        if CommandLine.arguments.dropFirst().first == "cleanup" { cleanupTest(cloche); exit(0) }
         if CommandLine.arguments.dropFirst().first == "moves" { selfTest() }
         if CommandLine.arguments.dropFirst().first == "leave" { leaveTest(); return }
         Task { @MainActor in
@@ -216,6 +217,63 @@ import SwiftUI
         mouse(.leftMouseDown, CGPoint(x: 8, y: deck.top + 300)); ok("click beside it closes", !deck.isOpen); await wait(0.8); ok("window is gone", !panel.isVisible)
         print(bad == 0 ? "ALL PANE MOVES PASSED" : "\(bad) FAILED")
     }
+    static func cleanupTest(_ cloche: Cloche) {
+        let switches = cloche.switches, domain = SwitchList.domain
+        func seed(_ data: Data?) {
+            CFPreferencesSetValue("trackedApplications" as CFString, data as CFData?, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+            precondition(CFPreferencesSynchronize(domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost))
+        }
+        func encoded(_ list: [Any]) -> Data {
+            try! PropertyListSerialization.data(fromPropertyList: list, format: .binary, options: 0)
+        }
+        let id = ["bundle": ["_0": "a.app"]], helper = ["bundle": ["_0": "a.helper"]]
+        let initial = encoded([id, ["isAllowed": true, "menuItemLocations": [helper], "other": 7] as [String: Any]])
+        seed(initial)
+        defer { seed(nil); UserDefaults.standard.removePersistentDomain(forName: Pill.domain) }
+
+        // Removal must fail even when the icons are back if the hidden list is unreadable.
+        let fixture = UserDefaults(suiteName: Pill.domain)!
+        func alerts(_ value: Any) { fixture.set(value, forKey: Pill.key); precondition(fixture.synchronize()) }
+        alerts(["existing"])
+        precondition(Pill.hush(["new"]))
+        alerts("unreadable")
+        precondition(switches.adoptPill() && switches.apply(hidden: ["a.app", Pill.agent]))
+        precondition(switches.mend("a.app"))
+        precondition(!cloche.restoreSettings() && switches.read()!.matches(initial))
+        alerts(["existing", "new"])
+        precondition(cloche.restoreSettings() && Pill.saved() == ["existing"])
+
+        // A restart before the first visibility change still owes a structural cleanup.
+        precondition(switches.adoptPill())
+        precondition(SwitchList().restoreAll() && switches.read()!.matches(initial))
+
+        // Preserve later edits, and keep our records across an unreadable switch list.
+        precondition(switches.apply(hidden: ["a.app"]) && switches.mend("a.app"))
+        let other = ["bundle": ["_0": "later.helper"]]
+        seed(Data([0]))
+        precondition(!cloche.restoreSettings())
+        seed(encoded([id, ["isAllowed": false, "menuItemLocations": [helper, id, other], "other": 8] as [String: Any]]))
+        precondition(cloche.restoreSettings())
+        let expected = encoded([id, ["isAllowed": true, "menuItemLocations": [helper, other], "other": 8] as [String: Any]])
+        precondition(switches.read()!.matches(expected))
+
+        // If macOS extended our new switch, retain its metadata and restore visibility.
+        seed(initial)
+        precondition(switches.adoptPill() && switches.apply(hidden: [Pill.agent]))
+        let agent = ["bundle": ["_0": Pill.agent]]
+        let changed = encoded([agent, ["isAllowed": false, "location": agent, "menuItemLocations": [agent], "other": 1] as [String: Any]])
+        seed(changed)
+        precondition(cloche.restoreSettings())
+        precondition(switches.read()!.matches(SwitchDocument(changed)!.setting([Pill.agent: true])!))
+
+        let existing = SwitchDocument(initial)!.adding(Pill.agent)!
+        seed(existing)
+        precondition(!switches.adoptPill() && switches.apply(hidden: [Pill.agent]))
+        precondition(cloche.restoreSettings() && switches.read()!.matches(existing))
+        precondition(cloche.restoreSettings())
+        print("CLEANUP PASSED")
+    }
+
     static func selfTest() {
         func b(_ s: String) -> [String: Any] { ["bundle": ["_0": s]] }
         let list: [Any] = [b("a.app"), ["isAllowed": true, "menuItemLocations": [b("a.app"), b("a.helper")], "x": 7],

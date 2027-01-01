@@ -90,7 +90,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
     @ObservationIgnored var home: Home?
 
     @ObservationIgnored var removed = false
-    func applicationWillTerminate(_ n: Notification) { if removed { return }; switches.restoreAll(); access.standDown() }
+    func applicationWillTerminate(_ n: Notification) { if !removed { _ = restoreSettings() } }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { showWindow(); return false }
 
     func checkAccess() {
@@ -201,13 +201,15 @@ final class Cloche: NSObject, NSApplicationDelegate {
             Extras.queue.async {
                 let drawn = Extras.drawn()
                 DispatchQueue.main.async {
+                    // A scan can finish after Show All, removal or a change to the alert setting.
+                    guard self.ready, !self.unfolded else { return }
                     let left = Dictionary(hidden.filter { drawn.contains($0.pid) }.map { ($0.bundleID, $0) }, uniquingKeysWith: { a, _ in a })
                     self.nudges = self.nudges.filter { left[$0.key] != nil }
                     let again = left.values.filter { self.nudges[$0.bundleID, default: 0] < 4 }
                     #if VERIFY
                     FileHandle.standardError.write("still drawn: \(left.keys.sorted()) nudges: \(self.nudges)\n".data(using: .utf8)!)
                     #endif
-                    if left[Pill.agent] != nil, !self.switches.ledger.contains(Pill.agent) {
+                    if left[Pill.agent] != nil, self.access.quiet, !self.switches.ledger.contains(Pill.agent) {
                         // macOS has to see the switch on before it takes notice of it going off.
                         if self.switches.adoptPill() { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.sync() } } else { self.sync() }
                     } else if !again.isEmpty { self.nudge(again) }
