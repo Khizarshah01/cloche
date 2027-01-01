@@ -19,6 +19,18 @@ Your whole menu bar, under glass. Cloche tucks every menu bar icon under one sma
 
 The format of those switches isn't documented by Apple, so a macOS update could break hiding. Found a problem? [Open an issue](https://github.com/Khizarshah01/cloche/issues).
 
+## Say thanks
+
+Cloche is free. If it tidied your Mac, you can buy me a coffee.
+
+<a href="https://buymeacoffee.com/khizarshah01"><img src="docs/coffee.svg" height="44" alt="Buy me a coffee"></a>
+
+## Also from me: Luma Ring
+
+<a href="https://lumaring.app"><img src="docs/luma-ring.webp" width="100%" alt="A photo is dragged on a Mac desktop. A ring of tools opens around the pointer and turns the photo into a JPG."></a>
+
+Drag a file, press ⌥, and your tools open at the pointer: convert, compress, crop, sign and more. All of it runs on your Mac. **[See it at lumaring.app](https://lumaring.app)**
+
 ## Build it yourself
 
 You need Xcode.
