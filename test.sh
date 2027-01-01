@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Clicks through both styles in a scripted test copy. Changes nothing on this Mac. Pictures land in build/shots.
 cd "${0:A:h}"
+mkdir -p build
 ./build.sh demo >/dev/null 2>build/test-build.log || { grep error: build/test-build.log; exit 1 }
 bad=0
 for part in cleanup leave moves panemoves; do

@@ -266,6 +266,12 @@ import SwiftUI
         precondition(cloche.restoreSettings())
         precondition(switches.read()!.matches(SwitchDocument(changed)!.setting([Pill.agent: true])!))
 
+        // Simulate a quit interrupted after removing the switch but before clearing the ledgers.
+        seed(initial)
+        precondition(switches.adoptPill() && switches.apply(hidden: [Pill.agent]))
+        seed(initial)
+        precondition(SwitchList().restoreAll() && switches.read()!.matches(initial))
+
         let existing = SwitchDocument(initial)!.adding(Pill.agent)!
         seed(existing)
         precondition(!switches.adoptPill() && switches.apply(hidden: [Pill.agent]))

@@ -188,9 +188,9 @@ final class SwitchList {
         // An app dropped by macOS can return later. Only our synthetic entry can simply disappear.
         let undo = additions.subtracting(want).filter { $0 == Pill.agent || state[$0] != nil }
         guard write(changes, in: doc, undoing: undo) else { return false }
-        if !undo.isEmpty { additions.subtract(undo) }
-        // Forget entries that are back on; keep ones macOS has dropped for now.
+        // Retire visibility first. After a crash, a missing synthetic switch still counts as restored.
         ledger = ledger.filter { want.contains($0) || (state[$0] == nil && !undo.contains($0)) }
+        if !undo.isEmpty { additions.subtract(undo) }
         return true
     }
 
