@@ -4,7 +4,24 @@
 
 Your whole menu bar, under glass. Cloche tucks every menu bar icon under one small dome. Click it to get to your icons and see your Mac's storage, memory, CPU and network, as a deck of cards or one pane of glass. Quit it and every icon goes back.
 
-**Needs** a Mac with an Apple chip and macOS 27 or later. Building it also needs Xcode.
+**[Download Cloche](https://github.com/Khizarshah01/cloche/releases/latest)**. Free, and checked by Apple. Needs a Mac with an Apple chip (M1 or newer) and macOS 27 or later.
+
+| Pane | Deck |
+|---|---|
+| <img src="docs/pane.png" alt="Pane: icons, memory, CPU, storage and network on one sheet of glass"> | <img src="docs/deck.png" alt="Deck: a stack of coloured cards, with the icons card in front"> |
+
+## What it asks for, and why
+
+- **Accessibility:** to read your other apps' menu bar icons and open their menus.
+- **One folder:** macOS keeps its menu bar switches there. Cloche turns off "Allow in the Menu Bar" for the icons it hides, writes down each one, and turns them back on when you quit or remove it.
+- **One more file, only if you choose "Hide access alert":** to hide macOS's alert about apps that can control your Mac.
+- **Internet:** no accounts and no tracking. While it is open, Cloche loads a small Apple page to see whether you are online. The speed test runs only when you press it.
+
+The format of those switches isn't documented by Apple, so a macOS update could break hiding. Found a problem? [Open an issue](https://github.com/Khizarshah01/cloche/issues).
+
+## Build it yourself
+
+You need Xcode.
 
 ```sh
 ./build.sh      # makes build/Cloche.app
@@ -17,7 +34,7 @@ Commits start with `feat:`, `fix:`, `test:`, `docs:`, `build:` or `chore:`.
 ## Notes
 
 - `./build.sh` makes `build/Cloche.app`. `./build.sh demo` makes a scripted visual test that changes nothing. `./build.sh verify` makes a self-check that hides real icons, so quit Cloche first. `./release.sh` makes the disk image for other Macs: Developer ID signature, then Apple's check if your login is saved (see the top of the script).
-- **Before a release:** put the download page and contact address in `Resources/Info.plist` (`ClochePage`, `ClocheContact`); settings shows "Updates" and "Contact" once they are filled in. Raise the version there too.
+- **Before a release:** raise the version in `Resources/Info.plist`. The "Updates" and "Contact" links in settings are there too (`ClochePage`, `ClocheContact`).
 - **Removing:** "Remove Cloche…" in settings puts every icon back, forgets the settings and moves Cloche to the Trash. Dragging Cloche to the Trash or deleting it while it runs puts the icons back too (`Leave.swift`).
 - **Hiding:** Cloche turns off an app's own "Allow in the Menu Bar" switch (System Settings › Menu Bar). It writes down each switch before touching it (`ledger`) and turns those back on when it quits. After a crash, open Cloche again and quit it.
 - **Opening:** a hidden app's menu is read through Accessibility and shown under its picture. If there is no readable menu, Cloche presses the hidden icon, and as a last resort shows it for a moment.
@@ -31,3 +48,7 @@ Commits start with `feat:`, `fix:`, `test:`, `docs:`, `build:` or `chore:`.
 - **Not handled:** macOS's own icons (Wi-Fi, battery, clock) stay in the bar.
 
 The switch file format is undocumented and may change in a macOS update. The notes published by the MIT-licensed CapyBar and MenuBarHider projects were the guide to it; no code was copied.
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). The Cloche name and icon are not part of it: if you release your own version, please give it its own name and icon.
