@@ -1,0 +1,256 @@
+#if DEMO
+import SwiftUI
+@MainActor enum Demo {
+    /// Pictures land in build/shots of the folder the test is started from.
+    static let dir: String = {
+        let d = FileManager.default.currentDirectoryPath + "/build/shots/"
+        try? FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true); return d
+    }()
+    static var region = CGRect.zero
+    /// Waits for the picture to be taken, so nothing on screen has moved on by then.
+    static var subject: NSView?
+    static func shot(_ n: String) async {
+        if DeckPanel.dark, let v = subject {
+            v.layoutSubtreeIfNeeded()
+            guard let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return print("no picture", n) }
+            v.cacheDisplay(in: v.bounds, to: r)
+            try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: dir + n + ".png")); return
+        }
+        let r = region, p = Process(); p.launchPath = "/usr/sbin/screencapture"
+        p.arguments = ["-x", "-R\(Int(r.minX)),\(Int(r.minY)),\(Int(r.width)),\(Int(r.height))", dir + n + ".png"]
+        await withCheckedContinuation { c in p.terminationHandler = { _ in c.resume() }; try? p.run() }
+    }
+    static func wait(_ t: Double) async { try? await Task.sleep(for: .seconds(t)) }
+    static func start(_ cloche: Cloche) {
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        setvbuf(stdout, nil, _IOLBF, 0)
+        DeckPanel.dark = CGDisplayIsAsleep(CGMainDisplayID()) != 0; if DeckPanel.dark { print("the display is off: own clock, off-screen pictures") }
+        if CommandLine.arguments.dropFirst().first == "moves" { selfTest() }
+        if CommandLine.arguments.dropFirst().first == "leave" { leaveTest(); return }
+        Task { @MainActor in
+            await wait(0.8)
+            if CommandLine.arguments.contains("--button"), let w = NSApp.windows.first(where: { $0.title == "Cloche" && $0.frame.width > 400 }) {
+                await wait(0.7)
+                func press(_ t: NSEvent.EventType) { NSApp.postEvent(NSEvent.mouseEvent(with: t, location: NSPoint(x: 435, y: w.frame.height - 399), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!, atStart: false) }
+                press(.leftMouseDown); await wait(0.1); press(.leftMouseUp); await wait(2)
+                let panel = NSApp.windows.compactMap { $0 as? NSOpenPanel }.first
+                print("picker shown:", panel?.isVisible ?? false, "at", panel?.directoryURL?.path ?? "-", "| button:", panel?.prompt ?? "-")
+                panel?.cancel(nil); await wait(0.3); exit(0)
+            }
+            let s = NSScreen.screens.last!, main = NSScreen.screens[0].frame.maxY
+            let bg = NSWindow(contentRect: NSRect(x: s.frame.minX, y: s.frame.maxY - 660, width: s.frame.width, height: 630), styleMask: .borderless, backing: .buffered, defer: false)
+            bg.contentView = NSHostingView(rootView: Backdrop()); bg.level = .floating; bg.orderFrontRegardless()
+            let x = s.frame.minX + 1150
+            DeckPanel.stubborn = true
+            let part = CommandLine.arguments.dropFirst().first ?? "faces"
+            if part == "setup" || part == "setuppane", let w = NSApp.windows.first(where: { $0.title == "Cloche" && $0.frame.width > 400 }) {
+                w.setFrameOrigin(NSPoint(x: s.frame.minX + 40, y: s.frame.minY + 200)); if part == "setup" { await wait(0.5); let f = w.frame; region = CGRect(x: f.minX, y: main - f.maxY, width: f.width, height: f.height); subject = w.contentView; await shot("steps") }; w.level = .floating + 1; cloche.demoReady(part == "setuppane" ? .pane : .deck); await wait(2.2); subject = w.contentView
+                let f = w.frame; region = CGRect(x: f.minX, y: main - f.maxY, width: f.width, height: f.height); await shot(part); exit(0)
+            }
+            if part.hasPrefix("pane") { cloche.demoStyle(.pane); if let p = CommandLine.arguments.last, let i = NSImage(contentsOfFile: p) { let v = NSImageView(frame: bg.contentView!.bounds); v.image = i; v.imageScaling = .scaleAxesIndependently; bg.contentView = v } } else { cloche.demoStyle(.deck) }
+            await wait(2.4)
+            if part == "motion" { DeckPanel.pace = 0.07 }
+            let panel = cloche.demo(at: x, screen: s), deck = panel.deck
+            subject = panel.contentView
+            let f = panel.frame; region = CGRect(x: f.minX, y: main - f.maxY, width: f.width, height: f.height)
+            @MainActor func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: deck.rest.x - 144 + x, y: deck.rest.y - 178 + y) }
+            switch part {
+            case "faces":
+                await wait(1.4); await shot("icons"); deck.hover(at(84, 200)); await wait(0.6); await shot("icons_h"); deck.hover(nil)
+                for (c, n, p) in [(Suit.storage, "storage", at(190, 215)), (.memory, "memory", at(100, 285)), (.cpu, "cpu", at(100, 246)), (.network, "network", at(256, 190)), (.access, "access", at(52, 194))] {
+                    deck.show(c); await wait(1.3); await shot(n); deck.hover(p); await wait(0.45); await shot(n + "_h"); deck.hover(nil)
+                }
+            case "pane", "panewhite":
+                let p = deck.pane, k = part == "pane" ? "p" : "w"
+                @MainActor func on(_ r: CGRect) -> CGPoint { CGPoint(x: p.home.x + r.midX, y: p.home.y + r.midY) }
+                deck.access.pretend(someApps, known: Set(someApps.map(\.id)), quiet: false)
+                await wait(2); await shot(k + "_over")
+                deck.hover(CGPoint(x: p.home.x + deck.tray.beads[2].target.x, y: p.home.y + deck.tray.beads[2].target.y)); await wait(0.5); await shot(k + "_icon")
+                for (i, q) in [CGPoint(x: 90, y: 200), CGPoint(x: 285, y: 150), CGPoint(x: 180, y: 360)].enumerated() { deck.hover(CGPoint(x: p.home.x + q.x, y: p.home.y + q.y)); await wait(0.35); await shot(k + "_c\(i)") }
+                deck.hover(nil)
+                for s in [Suit.memory, .cpu, .storage, .network, .access] { p.focus = s; await wait(1.1)
+                    let r = s == .access ? CGRect(origin: Posts.center(1, someApps.count, in: PaneMap.posts), size: .zero) : PaneMap.row(s, 1); if s != .storage, s != .network { deck.hover(CGPoint(x: p.home.x + PaneMap.pad + r.midX, y: p.home.y + PaneMap.top(p.rows) + r.midY)) }
+                    await wait(0.4); await shot(k + "_\(s.name)"); deck.hover(nil) }
+            case "panemotion":
+                DeckPanel.pace = 0.06; cloche.demoClose(); DeckPanel.pace = 1; await wait(0.9); DeckPanel.pace = 0.05
+                _ = cloche.demo(at: x, screen: s); for i in 0..<5 { await wait(0.9); await shot("pm\(i)") }
+                DeckPanel.pace = 1; await wait(1.4); DeckPanel.pace = 0.06; deck.pane.focus = .cpu; for i in 5..<8 { await wait(0.9); await shot("pm\(i)") }
+            case "panemoves": await paneMoves(panel)
+            case "motion":
+                for i in 0..<4 { await wait(0.85); await shot("open\(i)") }
+                DeckPanel.pace = 1; await wait(1); DeckPanel.pace = 0.08; deck.flip()
+                for i in 0..<4 { await wait(0.75); await shot("flip\(i)") }
+                DeckPanel.pace = 1; await wait(0.5); deck.spread(true); await wait(1.5); await shot("hand")
+                deck.hover(CGPoint(x: deck.handCenter + 201, y: deck.rest.y)); await wait(0.5); await shot("hand_h")
+                deck.hover(nil); deck.spread(false); await wait(0.5); DeckPanel.pace = 0.07; cloche.demoClose()
+                for i in 0..<2 { await wait(0.9); await shot("close\(i)") }
+            case "bad":
+                await wait(2.2)
+                deck.vitals.pretend(.stuck, load: 0.93, heat: .serious, pressure: 4, signal: -66)
+                deck.show(.cpu); await wait(1.4); await shot("bad_cpu"); deck.show(.memory); await wait(1.4); await shot("bad_memory"); deck.show(.network); await wait(1.4); await shot("bad_net1")
+                deck.vitals.pretend(.unplugged, load: 0.5, heat: .fair, pressure: 2, signal: nil); await wait(0.6); await shot("bad_net2")
+                deck.vitals.pretend(.online(ms: 180), load: 0.5, heat: .fair, pressure: 2, signal: -78); await wait(0.6); await shot("bad_net3")
+                deck.vitals.pretend(.online(ms: 180), load: 0.5, heat: .fair, pressure: 2, signal: -78, test: 1240); await wait(0.6); await shot("bad_net4")
+            case "access":
+                await wait(1.4); deck.show(.access); await wait(1.5); let real = deck.access.clients; await shot("access"); print("clients:", real.map { "\($0.name) listens=\($0.listens) reached=\($0.reached.count) last=\(Int($0.last))s" })
+                for i in real.indices { deck.hover(at(Posts.center(i, real.count).x, Posts.center(i, real.count).y)); await wait(0.35); if i < 3 { await shot("access_h\(i)") } }
+                deck.hover(nil)
+                let odd = Access.Client(id: "x.new", name: "Unknown Helper", path: "/System/Applications/Chess.app", reached: ["Safari", "Mail"], last: 20)
+                deck.access.pretend(real + [odd], known: Set(real.map(\.id)), quiet: true); await wait(0.5); await shot("access_new")
+                deck.access.pretend(real, known: Set(real.map(\.id)), quiet: true); await wait(0.5); await shot("access_quiet")
+                let many = (0..<14).map { i in Access.Client(id: "m\(i)", name: "App \(i)", path: real[i % real.count].path, listens: i % 4 == 0, reached: (0..<(i * 4)).map { "T\($0)" }, last: 400) }
+                deck.access.pretend(many, known: [], quiet: false); await wait(0.5); await shot("access_many")
+                deck.access.pretend([], known: [], quiet: false); await wait(0.5); await shot("access_none")
+                deck.spread(true); deck.access.pretend(real, known: [], quiet: false); await wait(1.5); await shot("hand")
+            case "speed":
+                await wait(1.4); deck.show(.network); await wait(2); deck.vitals.testSpeed(); await wait(4); await shot("test_mid")
+                for _ in 0..<40 where deck.vitals.testing { await wait(0.4) }; await wait(0.8); await shot("test_done"); print("measured", deck.vitals.speed?.mbps ?? -1, "Mbps; reach", deck.vitals.reach)
+            case "moves": await moves(panel, at)
+            case "idle":
+                await wait(3); func used() -> Double { var u = rusage(); getrusage(RUSAGE_SELF, &u); return Double(u.ru_utime.tv_sec + u.ru_stime.tv_sec) + Double(u.ru_utime.tv_usec + u.ru_stime.tv_usec) / 1e6 }
+                let a = used(); await wait(5); let b = used(); cloche.demoClose(); await wait(1); cloche.vitals.watch(false); let c = used(); await wait(6)
+                print(String(format: "open and still %.1f%% of a core, closed %.2f%%", (b - a) * 20, (used() - c) / 6 * 100))
+            default: break
+            }
+            exit(0)
+        }
+    }
+    /// Sends real mouse, wheel and key events to the deck's window and checks where each one leads.
+    static func moves(_ panel: DeckPanel, _ at: (CGFloat, CGFloat) -> CGPoint) async {
+        let deck = panel.deck; var bad = 0, went: [Suit] = [], apps: [String] = [], speeds = 0, picked: [String] = [], kept: [String] = [], settings = 0
+        panel.onGo = { went.append($0) }; panel.onApp = { h, s, _ in apps.append("\(s.name) \(h.name)") }; panel.onSpeed = { speeds += 1 }; panel.onPick = { b, _ in picked.append(b.id) }; panel.onRelease = { kept.append($0.id) }; panel.onSettings = { settings += 1 }
+        func ok(_ n: String, _ c: Bool) { if !c { bad += 1 }; print(c ? "pass" : "FAIL", n) }
+        func mouse(_ t: NSEvent.EventType, _ p: CGPoint) { panel.sendEvent(NSEvent.mouseEvent(with: t, location: NSPoint(x: p.x, y: panel.frame.height - p.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!) }
+        func click(_ p: CGPoint) { mouse(.leftMouseDown, p); mouse(.leftMouseUp, p) }
+        func drag(_ a: CGPoint, _ b: CGPoint, _ steps: Int = 10) async { mouse(.leftMouseDown, a); for i in 1...steps { let t = CGFloat(i) / CGFloat(steps); mouse(.leftMouseDragged, CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)); await wait(0.012) }; mouse(.leftMouseUp, b) }
+        func key(_ c: UInt16, _ s: String) { panel.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber, context: nil, characters: s, charactersIgnoringModifiers: s, isARepeat: false, keyCode: c)!) }
+        await wait(1.3)
+        let first = deck.tray.beads[0].id
+        click(at(54, 200)); ok("click an icon picks it", picked == [first])
+        click(at(256, 32)); ok("settings button", settings == 1)
+        await drag(at(54, 200), at(114, 200)); ok("drag reorders icons", deck.tray.beads[1].id == first && deck.isOpen); await wait(0.3)
+        await drag(at(114, 200), CGPoint(x: at(114, 0).x, y: deck.top - 6)); ok("drag to the bar keeps it there", kept == [first]); await wait(0.3)
+        key(5, "g"); ok("typing searches", deck.tray.query == "g"); key(53, "\u{1b}"); ok("escape clears the search", deck.tray.query == "" && deck.isOpen)
+        await drag(at(140, 110), at(-20, 120)); ok("throw left brings Storage", deck.front == .storage); await wait(0.7)
+        click(at(140, 250)); ok("click a card goes to its source", went == [.storage])
+        await drag(at(140, 110), at(160, 112)); ok("a small nudge springs back", deck.front == .storage && !deck.isSpread); await wait(0.4)
+        await drag(at(140, 110), at(145, 260)); ok("pull down lays them out", deck.isSpread); await wait(0.9)
+        click(deck.global(CGPoint(x: 150, y: 90), deck[.cpu])); ok("click CPU in the hand", went.last == .cpu)
+        click(deck.global(CGPoint(x: 150, y: 193), deck[.cpu])); ok("click an app in the hand", apps == ["CPU " + (deck.vitals.busiest.first?.name ?? "?")])
+        key(53, "\u{1b}"); ok("escape stacks them", !deck.isSpread && deck.isOpen); await wait(0.6)
+        for i in [4, 2, 5, 0, 3, 1] { click(CGPoint(x: deck.tabX(i), y: deck.tabsY)); await wait(0.75); ok("tab \(i + 1)", deck.front.rawValue == i) }
+        click(at(300, 190)); await wait(0.4); ok("click a peeking edge", deck.front != .storage); await wait(0.4)
+        key(20, "3"); await wait(0.7); ok("key 3 shows Memory", deck.front == .memory); key(36, "\r"); ok("return opens it", went.last == .memory)
+        click(at(140, 253)); ok("click the biggest app", apps.last == "Memory " + (deck.vitals.biggest.first?.name ?? "?")); let n = went.count
+        click(at(144, 147)); ok("click the ring goes to Memory", went.count == n + 1)
+        key(23, "5"); await wait(0.8); click(at(144, 305)); ok("speed button", speeds == 1 && went.count == n + 1); key(20, "3"); await wait(0.8)
+        key(124, ""); await wait(0.6); ok("right arrow", deck.front == .cpu); key(123, ""); await wait(0.6); ok("left arrow", deck.front == .memory)
+        key(49, " "); ok("space lays out", deck.isSpread); key(49, " "); ok("space stacks", !deck.isSpread); await wait(0.6)
+        key(18, "1"); await wait(0.7); key(125, ""); ok("down arrow enters the icons", deck.tray.focus != nil); key(36, "\r"); ok("return opens an icon", picked.count == 2)
+        for _ in 0..<12 { deck.flip(); await wait(0.02) }; await wait(1); ok("fast flipping settles", deck.cards.allSatisfy { abs($0.pos.x - deck.rest.x) < 92 } && deck.front == .icons)
+        var met: [String] = [], quiets = 0; panel.onClient = { c, _ in met.append(c.id) }; panel.onQuiet = { quiets += 1 }
+        key(22, "6"); await wait(0.9); ok("key 6 shows Access", deck.front == .access)
+        deck.access.pretend(someApps, known: Set(someApps.map(\.id)), quiet: false); await wait(0.2)
+        let posts = Posts.shown(deck.access), q = Posts.center(1, posts.count), m = went.count
+        click(at(q.x, q.y)); ok("click an app with access", met == [posts[1].id])
+        click(at(144, 305)); ok("capsule switch", quiets == 1 && went.count == m)
+        click(at(140, 80)); ok("click the card opens its settings", went.last == .access)
+        await drag(at(140, 40), at(142, -90)); ok("push up closes", !deck.isOpen); await wait(0.8); ok("window is gone", !panel.isVisible)
+        print(bad == 0 ? "ALL MOVES PASSED" : "\(bad) FAILED")
+    }
+    /// Moves, trashes and deletes a made-up app and sees when Cloche would leave.
+    static func leaveTest() {
+        let f = FileManager.default, root = f.temporaryDirectory.appendingPathComponent("cloche-leave-\(getpid())"), trash = root.appendingPathComponent(".Trash")
+        try! f.createDirectory(at: trash, withIntermediateDirectories: true)
+        var seen: Set<String> = [], homes: [Home] = []
+        func make(_ n: String) -> URL { let u = root.appendingPathComponent(n + ".app"); try! f.createDirectory(at: u.appendingPathComponent("Contents"), withIntermediateDirectories: true); homes.append(Home(u) { seen.insert(n) }); return u }
+        let still = make("still"), moved = make("moved"), binned = make("binned"), deleted = make("deleted")
+        try! f.moveItem(at: moved, to: root.appendingPathComponent("elsewhere.app")); try! f.moveItem(at: binned, to: trash.appendingPathComponent("binned.app")); try! f.removeItem(at: deleted)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            print(seen == ["binned", "deleted"] && f.fileExists(atPath: still.path) ? "LEAVE PASSED" : "FAIL leave: \(seen.sorted())"); _ = homes; try? f.removeItem(at: root); exit(0)
+        }
+    }
+    static let someApps: [Access.Client] = {
+        var list: [Access.Client] = []
+        for (i, n) in ["Calculator", "Notes", "Calendar", "Music", "Maps", "Mail"].enumerated() {
+            var c = Access.Client(id: "x.\(n)", name: n, path: "/System/Applications/\(n).app")
+            c.listens = i == 0; c.last = Double(i) * 300; c.reached = (0..<(i * 5)).map { "App \($0)" }
+            list.append(c)
+        }
+        return list
+    }()
+    /// The same, for the pane.
+    static func paneMoves(_ panel: DeckPanel) async {
+        let deck = panel.deck, p = deck.pane; var bad = 0, went: [Suit] = [], apps: [String] = [], speeds = 0, quiets = 0, met: [String] = [], picked: [String] = [], kept: [String] = [], settings = 0
+        panel.onGo = { went.append($0) }; panel.onApp = { h, s, _ in apps.append("\(s.name) \(h.name)") }; panel.onSpeed = { speeds += 1 }; panel.onQuiet = { quiets += 1 }; panel.onClient = { c, _ in met.append(c.id) }
+        panel.onPick = { b, _ in picked.append(b.id) }; panel.onRelease = { kept.append($0.id) }; panel.onSettings = { settings += 1 }
+        func ok(_ n: String, _ c: Bool) { if !c { bad += 1 }; print(c ? "pass" : "FAIL", n) }
+        func mouse(_ t: NSEvent.EventType, _ q: CGPoint) { panel.sendEvent(NSEvent.mouseEvent(with: t, location: NSPoint(x: q.x, y: panel.frame.height - q.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!) }
+        func on(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: p.home.x + x, y: p.home.y + y) }
+        func click(_ x: CGFloat, _ y: CGFloat) { mouse(.leftMouseDown, on(x, y)); mouse(.leftMouseUp, on(x, y)) }
+        func inside(_ r: CGRect) { click(PaneMap.pad + r.midX, PaneMap.top(p.rows) + r.midY) }
+        func drag(_ a: CGPoint, _ b: CGPoint) async { mouse(.leftMouseDown, a); for i in 1...10 { let t = CGFloat(i) / 10; mouse(.leftMouseDragged, CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)); await wait(0.012) }; mouse(.leftMouseUp, b) }
+        func key(_ c: UInt16, _ s: String) { panel.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber, context: nil, characters: s, charactersIgnoringModifiers: s, isARepeat: false, keyCode: c)!) }
+        func tile(_ s: Suit) { let r = PaneMap.place(s, focus: p.focus, rows: p.rows).0; click(r.midX, r.midY) }
+        await wait(1.6); deck.access.pretend(someApps, known: Set(someApps.map(\.id)), quiet: false)
+        let b = deck.tray.beads; ok("the sheet has settled", p.sheet == p.full && p.content == 1)
+        click(b[0].target.x, b[0].target.y); ok("click an icon picks it", picked == [b[0].id])
+        await drag(on(b[0].target.x, b[0].target.y), on(b[1].target.x, b[1].target.y)); ok("drag reorders icons", deck.tray.beads[1].id == b[0].id); await wait(0.3)
+        let t = deck.tray.beads[1].target; await drag(on(t.x, t.y), CGPoint(x: on(t.x, 0).x, y: deck.top - 6)); ok("drag to the bar keeps it there", kept == [b[0].id]); await wait(0.3)
+        let g = PaneMap.settings(p.rows); click(g.midX, g.midY); ok("settings button", settings == 1)
+        for s in [Suit.memory, .cpu, .storage, .network, .access] { tile(s); ok("\(s.name) opens", p.focus == s); await wait(0.5); inside(PaneMap.back); ok("\(s.name) folds back", p.focus == nil && went.isEmpty); await wait(0.3) }
+        tile(.cpu); await wait(0.6); tile(.memory); ok("a dock chip swaps to its tile", p.focus == .memory); await wait(1.1)
+        ok("tiles land where they belong", p.tiles.allSatisfy { $0.frame == PaneMap.place($0.suit, focus: p.focus, rows: p.rows).0 })
+        inside(PaneMap.row(.memory, 0)); ok("click the biggest app", apps == ["Memory " + (deck.vitals.biggest.first?.name ?? "?")])
+        inside(PaneMap.source); ok("the arrow goes to the source", went == [.memory])
+        tile(.cpu); await wait(0.5); inside(PaneMap.row(.cpu, 0)); ok("click a busy app", apps.count == 2)
+        tile(.network); await wait(0.5); inside(PaneMap.button); ok("speed button", speeds == 1)
+        tile(.access); await wait(0.5); inside(PaneMap.button); ok("capsule switch", quiets == 1)
+        let l = Posts.shown(deck.access), c = Posts.center(1, l.count, in: PaneMap.posts); click(PaneMap.pad + c.x, PaneMap.top(p.rows) + c.y); ok("click an app with access", met == [l[1].id])
+        tile(.storage); await wait(0.5); click(180, PaneMap.top(p.rows) + 200); ok("storage goes to its settings", went.last == .storage)
+        key(53, "\u{1b}"); ok("escape folds", p.focus == nil && deck.isOpen); key(20, "3"); ok("key 3 opens Memory", p.focus == .memory); key(36, "\r"); ok("return goes to the source", went.last == .memory)
+        key(48, "\t"); ok("tab moves on", p.focus == .cpu); key(5, "g"); ok("typing searches", deck.tray.query == "g" && p.focus == nil); key(53, "\u{1b}"); ok("escape clears", deck.tray.query.isEmpty && deck.isOpen)
+        key(124, ""); ok("arrow enters the icons", deck.tray.focus != nil); key(36, "\r"); ok("return opens an icon", picked.count == 2)
+        for i in 0..<14 { p.focus = [nil, .cpu, .access, .memory][i % 4]; await wait(0.03) }; await wait(1.3); ok("fast switching settles", p.tiles.allSatisfy { $0.frame == PaneMap.place($0.suit, focus: p.focus, rows: p.rows).0 })
+        mouse(.leftMouseDown, CGPoint(x: 8, y: deck.top + 300)); ok("click beside it closes", !deck.isOpen); await wait(0.8); ok("window is gone", !panel.isVisible)
+        print(bad == 0 ? "ALL PANE MOVES PASSED" : "\(bad) FAILED")
+    }
+    static func selfTest() {
+        func b(_ s: String) -> [String: Any] { ["bundle": ["_0": s]] }
+        let list: [Any] = [b("a.app"), ["isAllowed": true, "menuItemLocations": [b("a.app"), b("a.helper")], "x": 7],
+                           ["path": "/bin/x"], ["odd": 1], b("b.app"), ["isAllowed": false]]
+        let d = SwitchDocument(try! PropertyListSerialization.data(fromPropertyList: list, format: .binary, options: 0))!
+        precondition(d.owner(of: "a.helper") == "a.app" && d.owner(of: "zzz") == nil && d.entries.count == 2)
+        let raw = try! PropertyListSerialization.propertyList(from: d.setting(["a.app": false])!, format: nil) as! [Any]
+        precondition((raw[1] as! [String: Any])["isAllowed"] as! Bool == false && (raw[1] as! [String: Any])["x"] as! Int == 7)
+        precondition((raw[3] as! [String: Any])["odd"] as! Int == 1 && raw.count == 6)
+        precondition(SwitchDocument(Data([1, 2])) == nil)
+        let more = SwitchDocument(d.adding("new.app")!)!
+        precondition(more.entries.count == 3 && more.entries.last!.allowed && more.adding("new.app") == nil && d.adding("a.app") == nil)
+        print("switch list self-test passed")
+        // The hidden list, on a made-up settings file: what others put there stays, what Cloche adds goes again.
+        func tool(_ a: [String]) { let p = Process(); p.launchPath = "/usr/bin/defaults"; p.arguments = a; try! p.run(); p.waitUntilExit() }
+        tool(["write", Pill.domain, Pill.key, "-array", "user.hid", "both"])
+        precondition(Pill.saved() == ["user.hid", "both"])
+        precondition(Pill.hush(["both", "one", "two"]) && Set(Pill.saved()!) == ["user.hid", "both", "one", "two"])
+        precondition(Pill.restore(["one"]) && Set(Pill.saved()!) == ["user.hid", "both", "two"])
+        precondition(Pill.restore() && Pill.saved()! == ["user.hid", "both"] && Pill.restore())
+        tool(["delete", Pill.domain])
+        let c = Pill.parse(["clients": [["client": ["identityKey": "bundle:a.b", "displayName": "A"], "addedTime": 5.0, "taps": [["lastAssertedTime": 90.0]]]],
+                            "usage": [["source": ["identityKey": "path:/usr/bin/x"], "target": ["identityKey": "bundle:c", "displayName": "C"], "usage": ["lastUsageTime": 40.0]],
+                                      ["source": ["identityKey": "path:/usr/bin/x"], "target": ["identityKey": "*allApps"], "usage": ["lastUsageTime": 60.0]], ["junk": 1]]], now: 100)
+        precondition(c.count == 2 && c[0].listens && c[0].last == 10 && c[1].name == "x" && c[1].reached == ["C"] && c[1].last == 40)
+        print("capsule list self-test passed")
+    }
+}
+private struct Backdrop: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(red: 0.86, green: 0.80, blue: 0.70), Color(red: 0.36, green: 0.52, blue: 0.55), Color(red: 0.12, green: 0.24, blue: 0.28)], startPoint: .topTrailing, endPoint: .bottomLeading)
+            VStack(alignment: .leading, spacing: 9) {
+                ForEach(0..<14) { i in Text("The quick brown fox jumps over the lazy dog while the morning grass is still wet with cloche. Line \(i), and then some more words to bend.").font(.system(size: 15)).lineLimit(1).fixedSize() }
+            }.foregroundStyle(.white.opacity(0.85)).padding(20).frame(maxWidth: .infinity, alignment: .topTrailing)
+        }
+    }
+}
+#endif

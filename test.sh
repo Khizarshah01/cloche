@@ -1,0 +1,14 @@
+#!/bin/zsh
+# Clicks through both styles in a scripted test copy. Changes nothing on this Mac. Pictures land in build/shots.
+cd "${0:A:h}"
+./build.sh demo >/dev/null 2>build/test-build.log || { grep error: build/test-build.log; exit 1 }
+bad=0
+for part in leave moves panemoves; do
+  out=$(mktemp)
+  ./build/ClocheDemo.app/Contents/MacOS/Cloche $part "/System/Library/Desktop Pictures/Sonoma.heic" >$out 2>&1 & app=$!
+  ( sleep 60; kill -9 $app 2>/dev/null ) & guard=$!
+  wait $app; kill $guard 2>/dev/null
+  if grep -q PASSED $out; then grep -iE "passed$" $out; else echo "FAILED: $part"; tail -5 $out; bad=1; fi
+  rm -f $out
+done
+exit $bad
