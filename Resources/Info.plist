@@ -11,6 +11,6 @@
 <key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>27.0</string>
 <key>LSUIElement</key><true/>
-<key>ClochePage</key><string></string>
-<key>ClocheContact</key><string></string>
+<key>ClochePage</key><string>https://github.com/Khizarshah01/cloche/releases/latest</string>
+<key>ClocheContact</key><string>https://github.com/Khizarshah01/cloche/issues</string>
 </dict></plist>
