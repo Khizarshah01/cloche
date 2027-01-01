@@ -198,6 +198,10 @@ private final class Reader: @unchecked Sendable {
         if sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0) == 0 { s.pressure = Int(level) }
         if let w = CWWiFiClient.shared().interface(), w.powerOn(), w.rssiValue() != 0 { s.signal = w.rssiValue() }
         (s.busiest, s.biggest) = hogs(s.time, total: s.cores.isEmpty ? 0 : s.cores.reduce(0, +) / Double(s.cores.count))
+        #if DEMO
+        // A stalled nettop would also withhold CPU and memory rows from the click tests.
+        if let part = CommandLine.arguments.dropFirst().first, part == "moves" || part == "panemoves" { return s }
+        #endif
         s.chattiest = talkers(s.time)
         return s
     }
