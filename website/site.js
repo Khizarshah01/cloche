@@ -17,3 +17,8 @@ button.addEventListener('click', () => { paused = !paused; update() })
 picture.addEventListener('load', update)
 button.hidden = false
 if (picture.complete) update()
+
+// The Luma Ring film only loads and plays while it is on screen
+const other = document.querySelector('.other video')
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  new IntersectionObserver(([entry]) => entry.isIntersecting ? other.play().catch(() => {}) : other.pause(), { threshold: .3 }).observe(other)
