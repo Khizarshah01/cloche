@@ -56,7 +56,7 @@ extension Cloche {
     func remove() {
         guard putBack() else {
             let a = NSAlert(); a.messageText = "Cloche couldn’t restore all settings"
-            a.informativeText = "Some menu bar icons or access alerts may still be hidden. Keep Cloche installed and try “Remove Cloche” again."; a.runModal(); return
+            a.informativeText = "Try “Remove Cloche” again. If it still fails, restore hidden icons and access alerts in System Settings under Menu Bar and Privacy & Security before moving Cloche to the Trash."; a.runModal(); return
         }
         try? SMAppService.mainApp.unregister()
         home = nil

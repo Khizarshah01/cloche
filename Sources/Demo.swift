@@ -257,6 +257,17 @@ import SwiftUI
         let expected = encoded([id, ["isAllowed": true, "menuItemLocations": [helper, other], "other": 8] as [String: Any]])
         precondition(switches.read()!.matches(expected))
 
+        // macOS can drop and recreate an entry, even between two reads. Its own location must stay.
+        let replacement = encoded([id, ["isAllowed": true, "menuItemLocations": [id]] as [String: Any]])
+        for sawDrop in [false, true] {
+            seed(initial)
+            precondition(switches.apply(hidden: ["a.app"]) && switches.mend("a.app"))
+            seed(encoded([]))
+            if sawDrop { precondition(switches.apply(hidden: [])) }
+            seed(replacement)
+            precondition(SwitchList().restoreAll() && switches.read()!.matches(replacement))
+        }
+
         // If macOS extended our new switch, retain its metadata and restore visibility.
         seed(initial)
         precondition(switches.adoptPill() && switches.apply(hidden: [Pill.agent]))

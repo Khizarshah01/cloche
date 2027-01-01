@@ -40,14 +40,15 @@ struct SwitchDocument {
         return hits.count == 1 ? hits[0].owner : nil
     }
 
-    func mended(_ owner: String) -> Data? {
+    func mended(_ owner: String) -> (data: Data, original: [Any])? {
         var out = raw
         for i in stride(from: 0, to: raw.count, by: 2) where Self.bundleID(raw[i]) == owner {
             guard var value = raw[i + 1] as? [String: Any], let places = value["menuItemLocations"] as? [Any],
-                  !places.contains(where: { Self.bundleID($0) == owner }) else { return nil }
+                  !places.isEmpty, !places.contains(where: { Self.bundleID($0) == owner }) else { return nil }
             value["menuItemLocations"] = places + [["bundle": ["_0": owner]]]
             out[i + 1] = value
-            return try? PropertyListSerialization.data(fromPropertyList: out, format: .binary, options: 0)
+            guard let data = try? PropertyListSerialization.data(fromPropertyList: out, format: .binary, options: 0) else { return nil }
+            return (data, places)
         }
         return nil
     }
@@ -60,12 +61,12 @@ struct SwitchDocument {
     }
 
     /// Undo only our own additions. Leave other keys and locations added since then alone.
-    func setting(_ changes: [String: Bool], undoing additions: Set<String> = []) -> Data? {
+    func setting(_ changes: [String: Bool], undoing additions: [String: [Any]] = [:]) -> Data? {
         var out = raw
         for i in stride(from: 0, to: raw.count, by: 2).reversed() {
             guard let owner = Self.bundleID(raw[i]), var value = raw[i + 1] as? [String: Any] else { continue }
             if let on = changes[owner] { value["isAllowed"] = on }
-            if additions.contains(owner) {
+            if let before = additions[owner] {
                 let id = ["bundle": ["_0": owner]]
                 if owner == Pill.agent {
                     // If macOS has repurposed this entry, restore visibility but keep its new data.
@@ -74,9 +75,12 @@ struct SwitchDocument {
                         out.removeSubrange(i...i + 1)
                         continue
                     }
-                } else if var places = value["menuItemLocations"] as? [Any],
-                          let index = places.lastIndex(where: { ($0 as? NSDictionary)?.isEqual(to: id) == true }) {
-                    places.remove(at: index)
+                } else if var places = value["menuItemLocations"] as? [Any], !before.isEmpty,
+                          places.count > before.count,
+                          (Array(places.prefix(before.count)) as NSArray).isEqual(to: before),
+                          (places[before.count] as? NSDictionary)?.isEqual(to: id) == true {
+                    // Only the location we appended after the original list. A replacement may use the same ID.
+                    places.remove(at: before.count)
                     value["menuItemLocations"] = places
                 }
             }
@@ -117,10 +121,10 @@ final class SwitchList {
         set { defaults.set(newValue.sorted(), forKey: "ledger"); defaults.synchronize() }
     }
 
-    /// Pill.agent denotes an entire new switch. Other IDs denote one appended location.
-    private var additions: Set<String> {
-        get { Set(defaults.stringArray(forKey: "switchAdditions") ?? []) }
-        set { defaults.set(newValue.sorted(), forKey: "switchAdditions"); defaults.synchronize() }
+    /// Keep the original locations for each mend. Only our synthetic switch has no prior locations.
+    private var additions: [String: [Any]] {
+        get { defaults.dictionary(forKey: "switchAdditions") as? [String: [Any]] ?? [:] }
+        set { defaults.set(newValue, forKey: "switchAdditions"); defaults.synchronize() }
     }
 
     init() {
@@ -163,7 +167,7 @@ final class SwitchList {
         return SwitchDocument(v)
     }
 
-    private func write(_ changes: [String: Bool], in doc: SwitchDocument, undoing undo: Set<String> = []) -> Bool {
+    private func write(_ changes: [String: Bool], in doc: SwitchDocument, undoing undo: [String: [Any]] = [:]) -> Bool {
         guard !changes.isEmpty || !undo.isEmpty else { return true }
         guard let data = doc.setting(changes, undoing: undo) else { return false }
         CFPreferencesSetValue(Self.key, data as CFData, Self.domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
@@ -185,12 +189,13 @@ final class SwitchList {
         for o in mine.subtracting(want) where state[o] == false { changes[o] = true }
         let off = changes.filter { !$0.value }.map(\.key)
         ledger = mine.union(off)
-        // An app dropped by macOS can return later. Only our synthetic entry can simply disappear.
-        let undo = additions.subtracting(want).filter { $0 == Pill.agent || state[$0] != nil }
+        // Once a switch disappears we no longer own its locations, even if the same ID returns.
+        let recorded = additions
+        let undo = recorded.filter { !want.contains($0.key) }
         guard write(changes, in: doc, undoing: undo) else { return false }
-        // Retire visibility first. After a crash, a missing synthetic switch still counts as restored.
-        ledger = ledger.filter { want.contains($0) || (state[$0] == nil && !undo.contains($0)) }
-        if !undo.isEmpty { additions.subtract(undo) }
+        // Retire visibility first so an interrupted cleanup can still recognize a removed switch.
+        ledger = ledger.filter { want.contains($0) || (state[$0] == nil && undo[$0] == nil) }
+        if !undo.isEmpty { additions = recorded.filter { want.contains($0.key) } }
         return true
     }
 
@@ -203,7 +208,7 @@ final class SwitchList {
     @discardableResult
     func adoptPill() -> Bool {
         guard let data = read()?.adding(Pill.agent) else { return false }
-        additions.insert(Pill.agent)
+        additions[Pill.agent] = []
         CFPreferencesSetValue(Self.key, data as CFData, Self.domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
         return CFPreferencesSynchronize(Self.domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
     }
@@ -212,9 +217,9 @@ final class SwitchList {
     @discardableResult
     func mend(_ bundleID: String) -> Bool {
         guard !bundleID.hasPrefix("com.apple."), let doc = read(), let o = doc.owner(of: bundleID), o == bundleID, ledger.contains(o),
-              let data = doc.mended(o) else { return false }
-        additions.insert(o)
-        CFPreferencesSetValue(Self.key, data as CFData, Self.domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+              let repair = doc.mended(o) else { return false }
+        additions[o] = repair.original
+        CFPreferencesSetValue(Self.key, repair.data as CFData, Self.domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
         return CFPreferencesSynchronize(Self.domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
     }
 
