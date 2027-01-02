@@ -444,24 +444,17 @@ final class Cloche: NSObject, NSApplicationDelegate {
     private func pick(_ bead: Bead, secondary: Bool) {
         guard let x = extras[bead.id] else { return }
         if secondary { return options(for: bead, x) }
-        Extras.queue.async { [weak self] in
-            let lines = Extras.menu(of: x)
-            DispatchQueue.main.async {
-                guard let self else { return }
-                if let lines { self.show(lines, under: bead.id) } else { self.openInPlace(x, name: bead.name) }
-            }
-        }
+        openInPlace(x)
     }
 
-    private func show(_ lines: [MenuLine], under id: String) {
+    /// The last resort: the menu's words, copied into a plain menu under Cloche's own icon.
+    private func show(_ lines: [MenuLine]) {
+        guard let b = icon.item.button else { return }
         let menu = NSMenu(); menu.autoenablesItems = false
         fill(menu, lines)
         chosen = nil
-        popUp(menu, under: id)
-        if let c = chosen {
-            panel.dismiss()
-            Extras.queue.async { _ = Extras.press(c.element) }
-        }
+        popUp(menu, at: (b, NSPoint(x: 0, y: b.bounds.maxY + 6)))
+        if let c = chosen { Extras.queue.async { _ = Extras.press(c.element) } }
     }
     private func popUp(_ menu: NSMenu, under id: String) { popUp(menu, at: panel.menuPoint(for: id)) }
     private func popUp(_ menu: NSMenu, at place: (NSView, CGPoint)) {
@@ -490,8 +483,9 @@ final class Cloche: NSObject, NSApplicationDelegate {
     }
     @objc private func choose(_ i: LineItem) { chosen = i.line }
 
-    /// No readable menu: a popover or a window. Press the hidden icon; if it stays quiet, show it for a moment and press again.
-    private func openInPlace(_ x: Extra, name: String) {
+    /// Opens the app's own menu, popover or window, drawn by the app itself. Press the hidden icon; if it stays quiet,
+    /// show it for a moment and press again.
+    private func openInPlace(_ x: Extra) {
         panel.dismiss()
         let main = NSScreen.screens.first?.frame.maxY ?? 0
         let bars = NSScreen.screens.map { CGRect(x: $0.frame.minX, y: main - $0.frame.maxY, width: $0.frame.width, height: 40) }
@@ -507,11 +501,12 @@ final class Cloche: NSObject, NSApplicationDelegate {
                 opened = true
                 Extras.waitUntilClosed(ids, pid: x.pid)
             }
+            let copy = opened ? nil : Extras.menu(of: x)
             DispatchQueue.main.async {
                 guard let self else { return }
                 if lent { _ = self.switches.lend(x.bundleID, false) }
                 self.lending = false
-                if !opened { NSRunningApplication(processIdentifier: x.pid)?.activate() }
+                if let copy { self.show(copy) } else if !opened { NSRunningApplication(processIdentifier: x.pid)?.activate() }
                 self.sync()
             }
         }
@@ -644,7 +639,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
             let real = CommandLine.arguments.contains("real")
             if real { lending = true; _ = switches.lend(x.bundleID, true); try? await Task.sleep(for: .seconds(2))
                 Extras.queue.async { let e = Extras.elements(x.pid); if e.indices.contains(x.index) { _ = Extras.press(e[x.index]) } }
-            } else { openInPlace(x, name: x.bundleID) }
+            } else { openInPlace(x) }
             var new: [CGWindowID: String] = [:]
             while Date().timeIntervalSince(t) < 7 { try? await Task.sleep(for: .milliseconds(150)); new = look().filter { before[$0.key] == nil }; if !new.isEmpty { break } }
             let after = Date().timeIntervalSince(t), borrowed = lending
