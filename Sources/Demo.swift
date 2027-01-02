@@ -50,6 +50,7 @@ import SwiftUI
                 let f = w.frame; region = CGRect(x: f.minX, y: main - f.maxY, width: f.width, height: f.height); await shot(part); exit(0)
             }
             if part.hasPrefix("pane") || part == "deck" { cloche.demoStyle(part == "deck" ? .deck : .pane); if let p = CommandLine.arguments.last, let i = NSImage(contentsOfFile: p) { let v = NSImageView(frame: bg.contentView!.bounds); v.image = i; v.imageScaling = .scaleAxesIndependently; bg.contentView = v } } else { cloche.demoStyle(.deck) }
+            if part == "alerts" { await alertsTest(cloche.access); exit(0) }
             if part == "still" { await wait(0.8); await stillTest(cloche, x, s); exit(0) }
             await wait(2.4)
             if part == "motion" { DeckPanel.pace = 0.07 }
@@ -218,6 +219,29 @@ import SwiftUI
         for i in 0..<14 { p.focus = [nil, .cpu, .access, .memory][i % 4]; await wait(0.03) }; await wait(1.3); ok("fast switching settles", p.tiles.allSatisfy { $0.frame == PaneMap.place($0.suit, focus: p.focus, rows: p.rows).0 })
         mouse(.leftMouseDown, CGPoint(x: 8, y: deck.top + 300)); ok("click beside it closes", !deck.isOpen); await wait(0.8); ok("window is gone", !panel.isVisible)
         print(bad == 0 ? "ALL PANE MOVES PASSED" : "\(bad) FAILED")
+    }
+    /// An app that gains access while alerts are hidden keeps its alert until someone clicks. Quitting, starting and reading change nothing.
+    static func alertsTest(_ access: Access) async {
+        var bad = 0
+        func ok(_ n: String, _ c: Bool) { if !c { bad += 1 }; print(c ? "pass" : "FAIL", n) }
+        defer { for k in ["known", "quiet", "hushed"] { UserDefaults.standard.removeObject(forKey: k) }; UserDefaults.standard.removePersistentDomain(forName: Pill.domain) }
+        let fixture = UserDefaults(suiteName: Pill.domain)!; fixture.set(["theirs"], forKey: Pill.key); fixture.synchronize()
+        let old = Access.Client(id: "x.old", name: "Old", path: nil), new = Access.Client(id: "x.new", name: "New", path: nil)
+        func set() -> Set<String> { Set(Pill.saved() ?? []) }
+        access.pretend([old, new], known: ["x.old", "x.gone"], quiet: true)
+        for _ in 0..<2 { access.resume(); await wait(0.6); access.read(); await wait(0.4); _ = access.standDown() }
+        access.resume(); await wait(0.6); access.pretend([old, new], known: access.known, quiet: access.quiet)
+        ok("a new app is not hidden by itself", access.known == ["x.old", "x.gone"] && set() == ["theirs", "x.old", "x.gone"] && access.fresh.map(\.id) == ["x.new"])
+        access.trust(new, true); await wait(0.8)
+        ok("a click hides it", access.known.contains("x.new") && set().contains("x.new"))
+        access.trust(new, false); await wait(0.8)
+        ok("a click brings it back", !access.known.contains("x.new") && !set().contains("x.new"))
+        access.setQuiet(false) { _ in }; await wait(0.8)
+        ok("switching off gives every alert back", set() == ["theirs"])
+        access.setQuiet(true) { _ in }; await wait(0.8)
+        ok("switching on again takes the apps there are now", access.known == ["x.old", "x.new"])
+        _ = access.standDown()
+        print(bad == 0 ? "ALERTS PASSED" : "\(bad) FAILED")
     }
     /// With the opening animation off, both styles are in place on their first frame and gone right after closing.
     static func stillTest(_ cloche: Cloche, _ x: CGFloat, _ screen: NSScreen) async {
