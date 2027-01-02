@@ -1,9 +1,13 @@
 #!/bin/zsh
+setopt extendedglob
 # Clicks through both styles in a scripted test copy. Changes nothing on this Mac. Pictures land in build/shots.
 cd "${0:A:h}"
 mkdir -p build
 ./build.sh demo >/dev/null 2>build/test-build.log || { grep error: build/test-build.log; exit 1 }
 bad=0
+# The network counters, through the app's own history of the last two minutes.
+DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer} xcrun swiftc -swift-version 5 -target arm64-apple-macos27.0 -Onone -D DEMO -parse-as-library Sources/*.swift~*/main.swift Tests/TrafficMeterTests.swift -o build/traffic 2>build/test-build.log || { grep error: build/test-build.log; exit 1 }
+./build/traffic || bad=1
 for part in cleanup settings still leave moves panemoves; do
   out=$(mktemp)
   ./build/ClocheDemo.app/Contents/MacOS/Cloche $part "/System/Library/Desktop Pictures/Sonoma.heic" >$out 2>&1 & app=$!
