@@ -68,7 +68,7 @@
 "Full" = "告急";
 "Tight" = "偏紧";
 "Fine" = "正常";
-"%@ of %d GB" = "已用 %@ / %d GB";
+"%@ of %d GB" = "%@ / %d GB";
 "Quit something big" = "建议退出大内存应用";
 "Getting crowded" = "内存开始吃紧";
 

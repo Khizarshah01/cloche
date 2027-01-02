@@ -46,7 +46,7 @@ import SwiftUI
             let part = CommandLine.arguments.dropFirst().first ?? "faces"
             if part == "settings" { settingsTest(cloche); exit(0) }
             if part == "setup" || part == "setuppane", let w = NSApp.windows.first(where: { $0.title == "Cloche" && $0.frame.width > 400 }) {
-                w.setFrameOrigin(NSPoint(x: s.frame.minX + 40, y: s.frame.minY + 200)); if part == "setup" { await wait(0.5); let f = w.frame; region = CGRect(x: f.minX, y: main - f.maxY, width: f.width, height: f.height); subject = w.contentView; await shot("steps") }; w.level = .floating + 1; cloche.demoReady(part == "setuppane" ? .pane : .deck); await wait(2.2); subject = w.contentView
+                w.level = .floating; w.setFrameOrigin(NSPoint(x: s.frame.minX + 40, y: s.frame.minY + 200)); if part == "setup" { await wait(0.5); let f = w.frame; region = CGRect(x: f.minX, y: main - f.maxY, width: f.width, height: f.height); subject = w.contentView; await shot("steps") }; w.level = .floating + 1; cloche.demoReady(part == "setuppane" ? .pane : .deck); await wait(2.2); subject = w.contentView
                 let f = w.frame; region = CGRect(x: f.minX, y: main - f.maxY, width: f.width, height: f.height); await shot(part); exit(0)
             }
             if part.hasPrefix("pane") || part == "deck" { cloche.demoStyle(part == "deck" ? .deck : .pane); if let p = CommandLine.arguments.last, let i = NSImage(contentsOfFile: p) { let v = NSImageView(frame: bg.contentView!.bounds); v.image = i; v.imageScaling = .scaleAxesIndependently; bg.contentView = v } } else { cloche.demoStyle(.deck) }
