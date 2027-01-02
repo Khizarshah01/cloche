@@ -45,7 +45,7 @@ final class Vitals {
     @ObservationIgnored private let queue = DispatchQueue(label: "cloche.vitals", qos: .utility)
     @ObservationIgnored private let reader = Reader()
     @ObservationIgnored private var timer: Timer?
-    @ObservationIgnored private var lastBeat: (time: TimeInterval, down: UInt64, up: UInt64)?
+    @ObservationIgnored private var historyMeter = TrafficMeter()
     @ObservationIgnored private var watching = false
 
     @ObservationIgnored private let path = NWPathMonitor()
@@ -69,6 +69,12 @@ final class Vitals {
     }
 
     #if DEMO
+    /// Feed a synthetic reading through the same history path used by the reader.
+    func testTraffic(_ sample: TrafficCounters?, at time: TimeInterval) {
+        var s = Reader.Sample(); s.time = time; s.traffic = sample
+        took(s)
+    }
+
     /// Test build only: bad news on every card, and then no more readings.
     func pretend(_ r: Reach, load l: Double, heat h: ProcessInfo.ThermalState, pressure p: Int, signal s: Int?, test: Double? = nil) {
         timer?.invalidate(); path.cancel(); asking = true
@@ -140,16 +146,11 @@ final class Vitals {
 
     private func took(_ s: Reader.Sample) {
         down = s.down; up = s.up
-        if let b = lastBeat {
-            let gap = s.time - b.time
-            if gap >= Self.beat * 0.9 {
-                // After a sleep the gap is long; that time was not spent on the network.
-                let share = max(gap, Self.beat)
-                downs = downs.dropFirst() + [Double(s.bytesDown &- b.down) / share]
-                ups = ups.dropFirst() + [Double(s.bytesUp &- b.up) / share]
-                beats += 1; lastBeat = (s.time, s.bytesDown, s.bytesUp)
-            }
-        } else { lastBeat = (s.time, s.bytesDown, s.bytesUp) }
+        if let rate = historyMeter.take(s.traffic, at: s.time, interval: Self.beat) {
+            downs = downs.dropFirst() + [rate.down]
+            ups = ups.dropFirst() + [rate.up]
+            beats += 1
+        }
         if !s.cores.isEmpty {
             cores = s.cores
             let now = s.cores.reduce(0, +) / Double(s.cores.count)
@@ -167,13 +168,14 @@ final class Vitals {
 /// Everything here runs on one background queue.
 private final class Reader: @unchecked Sendable {
     struct Sample: Sendable {
-        var time = 0.0, down = 0.0, up = 0.0, bytesDown: UInt64 = 0, bytesUp: UInt64 = 0
+        var time = 0.0, down = 0.0, up = 0.0
+        var traffic: TrafficCounters?
         var cores: [Double] = [], memory: Vitals.Memory?, diskTotal = 0.0, diskFree = 0.0
         var pressure = 1, signal: Int?
         var busiest: [Vitals.Hog] = [], biggest: [Vitals.Hog] = [], chattiest: [Vitals.Hog] = []
     }
     private var ticks: [(busy: UInt32, idle: UInt32)] = []
-    private var net: (time: TimeInterval, down: UInt64, up: UInt64)?
+    private var net = TrafficMeter()
     private var spent: [pid_t: UInt64] = [:], spentAt = 0.0
     private var names: [pid_t: String?] = [:]
     private var shares: [String: Double] = [:], rest = 0.0
@@ -183,11 +185,10 @@ private final class Reader: @unchecked Sendable {
 
     func sample(full: Bool) -> Sample {
         var s = Sample(); s.time = ProcessInfo.processInfo.systemUptime
-        (s.bytesDown, s.bytesUp) = traffic()
-        if let n = net, s.time > n.time, s.bytesDown >= n.down, s.bytesUp >= n.up {
-            s.down = Double(s.bytesDown - n.down) / (s.time - n.time); s.up = Double(s.bytesUp - n.up) / (s.time - n.time)
+        s.traffic = traffic()
+        if let rate = net.take(s.traffic, at: s.time) {
+            s.down = rate.down; s.up = rate.up
         }
-        net = (s.time, s.bytesDown, s.bytesUp)
         s.cores = load()
         guard full else { return s }
         s.memory = memory()
@@ -236,11 +237,11 @@ private final class Reader: @unchecked Sendable {
     // MARK: Network
 
     /// Bytes through the real network ports since the Mac started. Tunnels are left out: their traffic passes through a port too.
-    private func traffic() -> (UInt64, UInt64) {
+    private func traffic() -> TrafficCounters? {
         var mib: [Int32] = [CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, 0], size = 0
-        guard sysctl(&mib, 6, nil, &size, nil, 0) == 0, size > 0 else { return (0, 0) }
+        guard sysctl(&mib, 6, nil, &size, nil, 0) == 0, size > 0 else { return nil }
         var buf = [UInt8](repeating: 0, count: size)
-        guard sysctl(&mib, 6, &buf, &size, nil, 0) == 0 else { return (0, 0) }
+        guard sysctl(&mib, 6, &buf, &size, nil, 0) == 0 else { return nil }
         var down: UInt64 = 0, up: UInt64 = 0, at = 0
         buf.withUnsafeBytes { raw in
             while at + MemoryLayout<if_msghdr>.size <= size {
@@ -257,7 +258,7 @@ private final class Reader: @unchecked Sendable {
                 at += Int(h.ifm_msglen)
             }
         }
-        return (down, up)
+        return TrafficCounters(down: down, up: up)
     }
 
     // MARK: Which app
