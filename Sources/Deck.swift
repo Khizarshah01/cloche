@@ -4,7 +4,7 @@ import Observation
 enum Suit: Int, CaseIterable, Identifiable {
     case icons, storage, memory, cpu, network, access
     var id: Int { rawValue }
-    var name: String { ["Icons", "Storage", "Memory", "CPU", "Network", "Access"][rawValue] }
+    var name: String { [L("Icons"), L("Storage"), L("Memory"), L("CPU"), L("Network"), L("Access")][rawValue] }
     static let count = allCases.count
 }
 

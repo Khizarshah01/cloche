@@ -141,12 +141,12 @@ import SwiftUI
         await drag(at(140, 110), at(160, 112)); ok("a small nudge springs back", deck.front == .storage && !deck.isSpread); await wait(0.4)
         await drag(at(140, 110), at(145, 260)); ok("pull down lays them out", deck.isSpread); await wait(0.9)
         click(deck.global(CGPoint(x: 150, y: 90), deck[.cpu])); ok("click CPU in the hand", went.last == .cpu)
-        click(deck.global(CGPoint(x: 150, y: 193), deck[.cpu])); ok("click an app in the hand", apps == ["CPU " + (deck.vitals.busiest.first?.name ?? "?")])
+        click(deck.global(CGPoint(x: 150, y: 193), deck[.cpu])); ok("click an app in the hand", apps == ["\(Suit.cpu.name) " + (deck.vitals.busiest.first?.name ?? "?")])
         key(53, "\u{1b}"); ok("escape stacks them", !deck.isSpread && deck.isOpen); await wait(0.6)
         for i in [4, 2, 5, 0, 3, 1] { click(CGPoint(x: deck.tabX(i), y: deck.tabsY)); await wait(0.75); ok("tab \(i + 1)", deck.front.rawValue == i) }
         click(at(300, 190)); await wait(0.4); ok("click a peeking edge", deck.front != .storage); await wait(0.4)
         key(20, "3"); await wait(0.7); ok("key 3 shows Memory", deck.front == .memory); key(36, "\r"); ok("return opens it", went.last == .memory)
-        click(at(140, 253)); ok("click the biggest app", apps.last == "Memory " + (deck.vitals.biggest.first?.name ?? "?")); let n = went.count
+        click(at(140, 253)); ok("click the biggest app", apps.last == "\(Suit.memory.name) " + (deck.vitals.biggest.first?.name ?? "?")); let n = went.count
         click(at(144, 147)); ok("click the ring goes to Memory", went.count == n + 1)
         key(23, "5"); await wait(0.8); click(at(144, 305)); ok("speed button", speeds == 1 && went.count == n + 1); key(20, "3"); await wait(0.8)
         key(124, ""); await wait(0.6); ok("right arrow", deck.front == .cpu); key(123, ""); await wait(0.6); ok("left arrow", deck.front == .memory)
@@ -206,7 +206,7 @@ import SwiftUI
         for s in [Suit.memory, .cpu, .storage, .network, .access] { tile(s); ok("\(s.name) opens", p.focus == s); await wait(0.5); inside(PaneMap.back); ok("\(s.name) folds back", p.focus == nil && went.isEmpty); await wait(0.3) }
         tile(.cpu); await wait(0.6); tile(.memory); ok("a dock chip swaps to its tile", p.focus == .memory); await wait(1.1)
         ok("tiles land where they belong", p.tiles.allSatisfy { $0.frame == PaneMap.place($0.suit, focus: p.focus, rows: p.rows).0 })
-        inside(PaneMap.row(.memory, 0)); ok("click the biggest app", apps == ["Memory " + (deck.vitals.biggest.first?.name ?? "?")])
+        inside(PaneMap.row(.memory, 0)); ok("click the biggest app", apps == ["\(Suit.memory.name) " + (deck.vitals.biggest.first?.name ?? "?")])
         inside(PaneMap.source); ok("the arrow goes to the source", went == [.memory])
         tile(.cpu); await wait(0.5); inside(PaneMap.row(.cpu, 0)); ok("click a busy app", apps.count == 2)
         tile(.network); await wait(0.5); inside(PaneMap.button); ok("speed button", speeds == 1)

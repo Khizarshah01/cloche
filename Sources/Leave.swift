@@ -48,15 +48,15 @@ extension Cloche {
         return icons && alerts
     }
     func askToRemove() {
-        let a = NSAlert(); a.messageText = "Remove Cloche from this Mac?"
-        a.informativeText = "Your icons go back to the menu bar, then Cloche moves itself to the Trash."
-        a.addButton(withTitle: "Remove Cloche"); a.addButton(withTitle: "Cancel")
+        let a = NSAlert(); a.messageText = L("Remove Cloche from this Mac?")
+        a.informativeText = L("Your icons go back to the menu bar, then Cloche moves itself to the Trash.")
+        a.addButton(withTitle: L("Remove Cloche")); a.addButton(withTitle: L("Cancel"))
         if a.runModal() == .alertFirstButtonReturn { remove() }
     }
     func remove() {
         guard putBack() else {
-            let a = NSAlert(); a.messageText = "Cloche couldn’t restore all settings"
-            a.informativeText = "Try “Remove Cloche” again. If it still fails, restore hidden icons and access alerts in System Settings under Menu Bar and Privacy & Security before moving Cloche to the Trash."; a.runModal(); return
+            let a = NSAlert(); a.messageText = L("Cloche couldn’t restore all settings")
+            a.informativeText = L("Try “Remove Cloche” again. If it still fails, restore hidden icons and access alerts in System Settings under Menu Bar and Privacy & Security before moving Cloche to the Trash."); a.runModal(); return
         }
         try? SMAppService.mainApp.unregister()
         home = nil
