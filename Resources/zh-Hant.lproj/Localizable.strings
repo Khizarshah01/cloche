@@ -1,0 +1,162 @@
+/* Suits */
+"Icons" = "圖像";
+"Storage" = "儲存空間";
+"Memory" = "記憶體";
+"CPU" = "CPU";
+"Network" = "網路";
+"Access" = "權限";
+
+/* Styles */
+"Deck" = "卡片";
+"Pane" = "面板";
+"One card at a time" = "一次顯示一張卡片";
+"Everything at once, on glass" = "一片玻璃，一覽無遺";
+
+/* Setup & Settings */
+"Every menu bar icon, in one place" = "所有選單列圖像，集中一處";
+"macOS guards the menu bar, so Cloche needs your OK twice. Quit Cloche and every icon comes back." = "macOS 會保護選單列，所以 Cloche 需要你同意兩次。結束 Cloche 後，所有圖像都會回到原位。";
+"Let Cloche open your icons" = "讓 Cloche 開啟你的圖像";
+"In the list that opens, click + and choose Cloche, then turn it on. macOS calls this Accessibility." = "在開啟的列表中按一下 +，選擇 Cloche，再將它開啟。macOS 將這項權限稱為「輔助使用」。";
+"Open Settings" = "開啟設定";
+"Let Cloche tuck them away" = "讓 Cloche 將圖像收起來";
+"Cloche flips the same switches as System Settings › Menu Bar. The right folder is already picked; click Allow." = "Cloche 切換的是「系統設定 › 選單列」中的相同開關。正確的檔案夾已經選好，按一下「允許」即可。";
+"Choose Folder" = "選擇檔案夾";
+"Open Cloche when your Mac starts" = "登入 Mac 時開啟 Cloche";
+"Done" = "完成";
+"Style" = "樣式";
+"Kept in Cloche" = "收在 Cloche 中";
+"Turn one off to leave it in the menu bar." = "關閉開關，即可讓它留在選單列。";
+"Apps show up here once they put an icon in the menu bar." = "App 在選單列顯示圖像後，就會出現在這裡。";
+"Not open" = "未開啟";
+"Open at login" = "登入時開啟";
+"Animate opening and closing" = "開啟與關閉時顯示動畫";
+"Play a note as the pointer crosses each icon" = "指標經過每個圖像時播放音符";
+"Open from anywhere" = "全域快速鍵";
+"Cloche %@" = "Cloche %@";
+"Updates" = "檢查更新";
+"Contact" = "問題回報";
+"Remove Cloche…" = "移除 Cloche…";
+
+/* Deck & Pane */
+"Settings" = "設定";
+"Lay out all cards" = "攤開所有卡片";
+"Stack them" = "疊起來";
+"Lay them all out" = "全部攤開";
+"Click a tile to open it. Type to find an icon." = "按一下磁貼即可開啟。直接輸入即可尋找圖像。";
+"Swipe or throw a card. Space lays them all out." = "滑動或拋出卡片。按空白鍵可全部攤開。";
+"Open %@ in macOS" = "在 macOS 中開啟 %@";
+"Back" = "返回";
+
+/* Icons */
+"Let go to keep it in the menu bar" = "放開即可保留在選單列";
+"Drag it up to the menu bar, or reorder" = "將它拖移到選單列，或重新排序";
+"Click to open" = "按一下即可開啟";
+"No icon with that name" = "找不到這個名稱的圖像";
+"No icon called “%@”" = "找不到名為「%@」的圖像";
+"No icons tucked away" = "沒有收起來的圖像";
+"icon" = "個圖像";
+"icons" = "個圖像";
+
+/* Storage */
+"GB free" = "GB 可用";
+"Each dot is 1 gigabyte" = "每個圓點代表 1 GB";
+"Each dot is %d gigabytes" = "每個圓點代表 %d GB";
+"Getting low: %d of %d GB used" = "空間偏低：已使用 %d / %d GB";
+"%d of %d GB used" = "已使用 %d / %d GB";
+
+/* Memory */
+"Full" = "已滿";
+"Tight" = "偏緊";
+"Fine" = "正常";
+"%@ of %d GB" = "%@ / %d GB";
+"Quit something big" = "結束佔用較多的 App";
+"Getting crowded" = "記憶體開始吃緊";
+
+/* CPU */
+"Calm" = "平穩";
+"Busy" = "忙碌";
+"Flat out" = "滿載";
+"%d%% in use" = "使用率 %d%%";
+"%d%% in use, warm" = "使用率 %d%%，溫度偏高";
+"%d%% in use, %@" = "使用率 %d%%，%@";
+"getting warm" = "溫度上升中";
+"hot and slowed down" = "過熱，已降速";
+"too hot, slowed down" = "嚴重過熱，已降速";
+"macOS and the rest" = "macOS 與其他項目";
+
+/* Network */
+"Strong Wi-Fi" = "Wi-Fi 訊號強";
+"Fair Wi-Fi" = "Wi-Fi 訊號普通";
+"Weak Wi-Fi" = "Wi-Fi 訊號弱";
+"By cable" = "有線連接";
+"Checking" = "檢查中";
+"Online" = "已連線";
+"Weak Wi-Fi: move closer to the router" = "Wi-Fi 訊號弱：請靠近路由器";
+"No internet" = "無法上網";
+"The cable works; the trouble is beyond it" = "網路線正常，問題出在更遠端";
+"Wi-Fi works; the trouble is beyond it" = "Wi-Fi 正常，問題出在更遠端";
+"Offline" = "離線";
+"Not connected to any network" = "未連接任何網路";
+"Fast, even for big downloads" = "速度很快，大型下載也沒問題";
+"Good for 4K and video calls" = "適合 4K 與視訊通話";
+"Good for calls and HD video" = "適合通話與 HD 影片";
+"Slow: expect some waiting" = "速度偏慢，可能需要等一下";
+"Testing your download speed" = "正在測試下載速度";
+"%d s ago: %@ down, %@ up" = "%d秒前：下載 %@，上傳 %@";
+"No app is using it right now" = "目前沒有 App 使用網路";
+"Testing" = "測速中";
+"Test again" = "重新測速";
+"Test my speed" = "開始測速";
+"%@ down" = "下載 %@";
+"One moment" = "請稍候";
+"Click to see why" = "按一下查看原因";
+
+/* Access */
+"%d apps" = "%d 個 App";
+"%@ is new" = "新增 %@";
+"now" = "剛剛";
+"%d min ago" = "%d分鐘前";
+"%d h ago" = "%d小時前";
+"No app controls your Mac" = "沒有 App 可以控制你的 Mac";
+"1 app can control your Mac" = "1 個 App 可以控制你的 Mac";
+"%d apps can control your Mac" = "%d 個 App 可以控制你的 Mac";
+"Follows your keyboard and mouse" = "追蹤你的鍵盤與滑鼠";
+"Has access, %@" = "具有存取權限，%@";
+"Reached %@, %@" = "曾存取 %@，%@";
+"Reached %@ +%d, %@" = "曾存取 %@ 等另外 %d 個，%@";
+"app" = "個 App";
+"apps" = "個 App";
+"new app" = "個新 App";
+"new apps" = "個新 App";
+"%@ got access" = "%@ 取得了存取權限";
+"No app is reaching into others" = "沒有 App 正在存取其他 App";
+"A new app brings the alert back" = "新增 App 時，提示會再次出現";
+"Can control your Mac" = "可以控制你的 Mac";
+"Hide access alert" = "隱藏存取權限提示";
+
+/* Menus & Dialogs */
+"Show %@" = "顯示 %@";
+"Quit %@" = "結束 %@";
+"See Everything in Activity Monitor" = "在「活動監視器」中查看全部";
+"Hide the Alert for %@" = "隱藏 %@ 的提示";
+"Show the Alert for %@" = "顯示 %@ 的提示";
+"Change Access in System Settings" = "在「系統設定」中變更存取權限";
+"macOS didn’t let Cloche hide the alert" = "macOS 不允許 Cloche 隱藏提示";
+"Nothing was changed. You can turn it off app by app in System Settings › Privacy & Security." = "未做任何變更。你可以在「系統設定 › 隱私權與安全性」中逐一關閉每個 App 的設定。";
+"Keep in Menu Bar" = "保留在選單列";
+"Open %@" = "開啟 %@";
+"Gather Icons" = "收起所有圖像";
+"Show All Icons" = "顯示所有圖像";
+"Refresh Menu Bar" = "重新整理選單列";
+"Settings…" = "設定…";
+"Finish Setup…" = "完成設定…";
+"Quit Cloche" = "結束 Cloche";
+"This folder is already the right one. Just click Allow." = "這個檔案夾就是正確的檔案夾。按一下「允許」即可。";
+"Allow" = "允許";
+"To hide macOS’s access alert for these %d apps, select “com.apple.universalaccess.plist” and click Allow. A new app will still bring the alert back." = "若要為這 %d 個 App 隱藏 macOS 的存取權限提示，請選擇「com.apple.universalaccess.plist」，再按一下「允許」。新增 App 時，提示仍會再次出現。";
+"Remove Cloche from this Mac?" = "要從這台 Mac 移除 Cloche 嗎？";
+"Your icons go back to the menu bar, then Cloche moves itself to the Trash." = "你的圖像會回到選單列，接著 Cloche 會將自己移到垃圾桶。";
+"Remove Cloche" = "移除 Cloche";
+"Cancel" = "取消";
+"Cloche couldn’t restore all settings" = "Cloche 無法還原所有設定";
+"Try “Remove Cloche” again. If it still fails, restore hidden icons and access alerts in System Settings under Menu Bar and Privacy & Security before moving Cloche to the Trash." = "請再次嘗試「移除 Cloche」。如果仍失敗，請先在「系統設定」的「選單列」與「隱私權與安全性」中還原隱藏的圖像與存取權限提示，再將 Cloche 移到垃圾桶。";

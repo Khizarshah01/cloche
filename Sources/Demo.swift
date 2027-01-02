@@ -288,7 +288,7 @@ import SwiftUI
         defer { seed(nil); for k in ["kept", "ledger", "switchAdditions"] { UserDefaults.standard.removeObject(forKey: k) } }
         cloche.demoTook([])
         ok("a closed app is hidden", on("x.closed") == false)
-        ok("and is in the list", cloche.apps.contains { $0.id == "x.closed" && $0.name == "Calculator" && !$0.open })
+        ok("and is in the list", cloche.apps.contains { $0.id == "x.closed" && $0.name == Installed.name(calc) && !$0.open })
         ok("one the user turned off is not ours to list", !cloche.apps.contains { $0.id == "x.off" } && on("x.off") == false)
         ok("a deleted app is not listed", !cloche.apps.contains { $0.id == "x.deleted" })
         cloche.keep("x.closed", true); cloche.demoTook([])
