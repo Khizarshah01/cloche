@@ -213,7 +213,8 @@ final class SwitchList {
 
     @discardableResult func restoreAll() -> Bool {
         if ledger.isEmpty && additions.isEmpty { return true }
-        return apply(hidden: []) && ledger.isEmpty && additions.isEmpty
+        // A deleted app took its switch along, so there is nothing left to turn on. Its record stays in case the app returns.
+        return apply(hidden: []) && additions.isEmpty && ledger.allSatisfy { !Installed.isHere($0) }
     }
 
     /// macOS keeps no switch for the small icon that stands in for the capsule. Give it one, so it can be turned off.

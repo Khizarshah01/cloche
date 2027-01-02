@@ -229,6 +229,7 @@ import SwiftUI
         let id = ["bundle": ["_0": "a.app"]], helper = ["bundle": ["_0": "a.helper"]]
         let initial = encoded([id, ["isAllowed": true, "menuItemLocations": [helper], "other": 7] as [String: Any]])
         seed(initial)
+        Installed.find = { $0 == "a.app" ? URL(fileURLWithPath: "/") : nil }
         defer { seed(nil); UserDefaults.standard.removePersistentDomain(forName: Pill.domain) }
 
         // Removal must fail even when the icons are back if the hidden list is unreadable.
@@ -295,6 +296,14 @@ import SwiftUI
         precondition(!cloche.restoreSettings() && switches.ledger.contains(Pill.agent))
         seed(SwitchDocument(existing)!.setting([Pill.agent: false])!)
         precondition(cloche.restoreSettings() && switches.read()!.matches(existing))
+        precondition(cloche.restoreSettings())
+
+        // An app deleted while hidden takes its switch with it. Nothing is owed for it, so removing Cloche must still work.
+        seed(initial)
+        precondition(switches.apply(hidden: ["a.app"]))
+        seed(encoded([]))
+        precondition(!cloche.restoreSettings())
+        Installed.find = { _ in nil }
         precondition(cloche.restoreSettings())
         print("CLEANUP PASSED")
     }
