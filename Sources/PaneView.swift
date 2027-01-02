@@ -19,10 +19,8 @@ struct PaneView: View {
             ZStack(alignment: .topLeading) {
                 Color.clear
                 ForEach(pane.tiles) { Tile(tile: $0, deck: deck) }
-                let b = PaneMap.settings(pane.rows), over = pane.pointer.map(b.contains) ?? false
-                Image(systemName: "slider.horizontal.3").font(.system(size: 14, weight: .medium)).frame(width: b.width, height: b.height)
-                    .background(Circle().fill(.white.opacity(over ? 0.24 : 0.12))).position(x: b.midX, y: b.midY)
-                    .accessibilityElement().accessibilityLabel("Settings").accessibilityAddTraits(.isButton)
+                round("slider.horizontal.3", PaneMap.settings(pane.rows), "Settings")
+                if pane.screens > 0 { round("moon.fill", PaneMap.off(pane.rows), Light.off(NSScreen.screens.count)) }
                 IconName(deck: deck)
                 if let held = deck.tray.beads.first(where: { $0.id == deck.tray.held }) { BeadView(bead: held, tray: deck.tray) }
             }
@@ -40,6 +38,12 @@ struct PaneView: View {
             }
         }
         .foregroundStyle(.white)
+    }
+    private func round(_ name: String, _ b: CGRect, _ label: String) -> some View {
+        let over = deck.dimmer.held == nil && pane.pointer.map(b.contains) ?? false
+        return Image(systemName: name).font(.system(size: 14, weight: .medium)).frame(width: b.width, height: b.height)
+            .background(Circle().fill(.white.opacity(over ? 0.24 : 0.12))).position(x: b.midX, y: b.midY)
+            .accessibilityElement().accessibilityLabel(label).accessibilityAddTraits(.isButton)
     }
     @ViewBuilder private func sheet(_ r: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: r, style: .continuous)
@@ -102,6 +106,7 @@ private struct Tile: View {
         case .cpu: Say.cpu(v)
         case .network: NetworkFace.answer(v).0
         case .access: "\(deck.access.clients.count) apps"
+        case .display: deck.screens.list.map { "\($0.name) \(Int((($0.level ?? 0) * 100).rounded()))%" }.joined(separator: ", ")
         }
     }
     private var chip: some View {
@@ -151,6 +156,7 @@ private struct Small: View {
                     Text(new.isEmpty ? AccessFace.count(deck.access.clients.count) : "\(new[0].name) is new").font(.system(size: 12.5, weight: .medium)).lineLimit(1).minimumScaleFactor(0.85).foregroundStyle(new.isEmpty ? .white : Tone.ember)
                     Spacer(minLength: 0)
                 }.padding(.horizontal, 12).frame(maxHeight: .infinity)
+            case .display: DisplayStrip(deck: deck, reveal: t)
             }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -171,12 +177,12 @@ private struct IconName: View {
     let deck: Deck
     @State private var wide: CGFloat = 0
     var body: some View {
-        let tray = deck.tray, b = tray.beads.first { $0.id == (tray.held ?? tray.focus) }
+        let tray = deck.tray, b = tray.beads.first { $0.id == (tray.held ?? tray.focus) }, light = b == nil && tray.query.isEmpty ? about : nil
         let text = tray.overBar ? "Let go to keep it in the menu bar" : tray.held != nil ? nil : b.map { b in b.detail.map { "\(b.name), \($0)" } ?? b.name }
-            ?? (tray.query.isEmpty ? nil : tray.shown.isEmpty ? "No icon called “\(tray.query)”" : tray.query)
+            ?? light?.0 ?? (tray.query.isEmpty ? nil : tray.shown.isEmpty ? "No icon called “\(tray.query)”" : tray.query)
         if let text {
-            let low = b.map { $0.target.y + 31 } ?? PaneMap.pad + PaneMap.iconsHeight(deck.pane.rows) + 4
-            let x = tray.overBar ? PaneMap.width / 2 : b?.target.x ?? PaneMap.width / 2
+            let low = light?.1.y ?? b.map { $0.target.y + 31 } ?? PaneMap.pad + PaneMap.iconsHeight(deck.pane.rows) + 4
+            let x = tray.overBar ? PaneMap.width / 2 : light?.1.x ?? b?.target.x ?? PaneMap.width / 2
             Text(text).font(.system(size: 12, weight: .semibold)).lineLimit(1).frame(maxWidth: PaneMap.width - 50).fixedSize()
                 .padding(.horizontal, 10).padding(.vertical, 5)
                 .background(Capsule().fill(Color(white: 0.1).opacity(0.92)).strokeBorder(.white.opacity(0.16), lineWidth: 0.5))
@@ -184,6 +190,14 @@ private struct IconName: View {
                 .position(x: min(max(x, wide / 2 + 8), PaneMap.width - wide / 2 - 8), y: low)
                 .allowsHitTesting(false)
         }
+    }
+    /// The button with the moon, and whose line this is when there are more displays than one.
+    private var about: (String, CGPoint)? {
+        let pane = deck.pane, list = deck.screens.list, off = PaneMap.off(pane.rows), held = deck.dimmer.held
+        guard let q = pane.pointer, pane.screens > 0 else { return nil }
+        if held == nil, off.contains(q) { return (Light.off(NSScreen.screens.count), CGPoint(x: off.midX, y: off.minY - 13)) }
+        guard list.count > 1, let i = list.indices.first(where: { held == nil ? PaneMap.grip($0, pane.rows).contains(q) : held == list[$0].id }) else { return nil }
+        return (list[i].name, CGPoint(x: PaneMap.line(i, pane.rows).midX, y: PaneMap.strip(pane.rows).minY - 9))
     }
 }
 
@@ -203,7 +217,7 @@ private struct Full: View {
             case .storage: storage(v, q)
             case .network: network(v, q)
             case .access: access(q)
-            case .icons: EmptyView()
+            case .icons, .display: EmptyView()
             }
         }
     }

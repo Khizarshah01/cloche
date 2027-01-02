@@ -16,6 +16,7 @@ final class DeckPanel: NSPanel {
     var onClient: ((Access.Client, (NSView, CGPoint)) -> Void)?
     var onQuiet: (() -> Void)?
     var onSettings: (() -> Void)?
+    var onOff: (() -> Void)?
     var onRelease: ((Bead) -> Void)?
     var onReorder: (() -> Void)?
     var onClosed: (() -> Void)?
@@ -29,8 +30,8 @@ final class DeckPanel: NSPanel {
     static let stubborn = false
     #endif
 
-    init(vitals: Vitals, access: Access) {
-        deck = Deck(vitals: vitals, access: access)
+    init(vitals: Vitals, access: Access, screens: Screens) {
+        deck = Deck(vitals: vitals, access: access, screens: screens)
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         isOpaque = false; backgroundColor = .clear; hasShadow = false
         level = .statusBar; isFloatingPanel = true; hidesOnDeactivate = false; becomesKeyOnlyIfNeeded = false
@@ -48,8 +49,9 @@ final class DeckPanel: NSPanel {
 
     /// `anchor` is the icon's centre in screen coordinates.
     func open(from anchor: CGPoint, on screen: NSScreen, showing suit: Suit = .icons) {
+        deck.pane.screens = deck.screens.list.count
         let bar = max(24, screen.frame.maxY - screen.visibleFrame.maxY)
-        let width = min(screen.frame.width, 1160), height = bar + (deck.style == .pane ? PaneMap.height(4) + 70 : Deck.drop + Deck.size.height + 116)
+        let width = min(screen.frame.width, 1344), height = bar + (deck.style == .pane ? PaneMap.height(4) + 70 : Deck.drop + Deck.size.height + 116)
         let x = min(max(anchor.x - width / 2, screen.frame.minX), screen.frame.maxX - width)
         setFrame(NSRect(x: x, y: screen.frame.maxY - height, width: width, height: height), display: false)
         surface.subviews.first?.frame = surface.bounds
@@ -159,10 +161,12 @@ final class DeckPanel: NSPanel {
         if deck.style == .pane { return paneDown(p) }
         if let i = deck.tab(at: p) { downAt = nil; return i == Suit.count ? deck.spread(!deck.isSpread) : deck.show(Suit(rawValue: i)!) }
         guard let c = deck.hit(p) else { return dismiss() }
+        if c.suit == .display, deck.isSpread || c.suit == deck.front, take(Dials.at(deck.local(p, c), deck.screens.list.count)) { return slide(p) }
         downCard = c; deck.pressed = c.suit
         if c.suit == .icons, c.suit == deck.front, !deck.isSpread, let i = tray.bead(at: deck.local(p, c)) { tray.pressed = tray.beads[i].id; tray.setFocus(i); deck.pressed = nil }
     }
     fileprivate func drag(_ p: CGPoint, _ t: TimeInterval) {
+        if deck.dimmer.held != nil { return slide(p) }
         if deck.style == .pane { return paneDrag(p) }
         guard let downAt, let c = downCard else { return }
         let dx = p.x - downAt.x, dy = p.y - downAt.y
@@ -179,6 +183,7 @@ final class DeckPanel: NSPanel {
         }
     }
     fileprivate func up(_ p: CGPoint, _ t: TimeInterval) {
+        if deck.dimmer.held != nil { deck.dimmer.letGo(); downAt = nil; aimed = nil; return }
         if deck.style == .pane { return paneUp(p) }
         defer { downAt = nil; downCard = nil; tray.pressed = nil; tray.held = nil; tray.overBar = false; deck.pressed = nil }
         if let id = tray.held, let b = tray.beads.first(where: { $0.id == id }) {
@@ -190,9 +195,17 @@ final class DeckPanel: NSPanel {
             if let i = tray.bead(at: deck.local(p, deck[.icons])), tray.beads[i].id == id { onPick?(tray.beads[i], false) }
         } else if let c = downCard, deck.hit(p) === c { click(c, deck.local(p, c)) }
     }
+    /// A press on a display's scale takes hold of it; from then on the pointer is the light.
+    private func take(_ i: Int?) -> Bool { guard let i else { return false }; deck.dimmer.held = deck.screens.list[i].id; return true }
+    private func slide(_ p: CGPoint) {
+        guard let id = deck.dimmer.held, let i = deck.screens.list.firstIndex(where: { $0.id == id }) else { return }
+        let r = deck.style == .pane ? PaneMap.line(i, pane.rows) : Dials.band(i, deck.screens.list.count), x = deck.style == .pane ? pane.local(p).x : deck.local(p, deck[.display]).x
+        deck.screens.set(id, deck.dimmer.move(x - r.minX, of: r.width))
+    }
     private func click(_ c: Card, _ p: CGPoint) {
         if !deck.isSpread, c.suit != deck.front { return deck.show(c.suit) }        // an edge peeking out of the stack
         if c.suit == .network, Rows.speed.contains(p) { onSpeed?(); return }
+        if c.suit == .display, Rows.speed.contains(p) { onOff?(); return }
         if c.suit == .access {
             if Rows.speed.contains(p) { onQuiet?(); return }
             let list = Posts.shown(deck.access)
@@ -263,7 +276,7 @@ final class DeckPanel: NSPanel {
     private var aimed: CGPoint?         // where the press started, on the sheet
 
     private func focus(_ s: Suit?) {
-        let to = s == .icons ? nil : s
+        let to = s == .icons || s == .display ? nil : s
         guard pane.focus != to else { return }
         pane.focus = to; deck.onFlip?()
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
@@ -271,6 +284,7 @@ final class DeckPanel: NSPanel {
     private func paneDown(_ p: CGPoint) {
         guard pane.full.contains(p) else { downAt = nil; return dismiss() }
         let q = pane.local(p); aimed = q
+        if take(deck.screens.list.indices.first { PaneMap.grip($0, pane.rows).contains(q) }) { return slide(p) }
         if let i = tray.bead(at: q) { tray.pressed = tray.beads[i].id; tray.setFocus(i) }
     }
     private func paneDrag(_ p: CGPoint) {
@@ -287,7 +301,9 @@ final class DeckPanel: NSPanel {
         guard let a = aimed else { return }
         let gear = PaneMap.settings(pane.rows)
         if gear.contains(q), gear.contains(a) { onSettings?(); return }
-        guard let s = pane.suit(at: q), s == pane.suit(at: a), s != .icons else { return }
+        let off = PaneMap.off(pane.rows)
+        if off.contains(q), off.contains(a) { onOff?(); return }
+        guard let s = pane.suit(at: q), s == pane.suit(at: a), s != .icons, s != .display else { return }
         guard s == pane.focus else { return focus(s) }
         let i = pane.inside(q)
         func hang(_ x: CGFloat, _ y: CGFloat) -> (NSView, CGPoint) { (surface, CGPoint(x: p.x - i.x + x, y: p.y - i.y + y)) }

@@ -121,6 +121,12 @@ private struct Mini: View {
                 let c = CGPoint(x: s.width / 2, y: s.height / 2), alarm = !deck.access.fresh.isEmpty
                 for i in 0..<9 { let a = CGFloat(i) / 9 * 2 * .pi - .pi / 2; ctx.fill(Path(ellipseIn: CGRect(x: c.x + cos(a) * 7.4 - 1.2, y: c.y + sin(a) * 7.4 - 1.2, width: 2.4, height: 2.4)), with: .color(ink)) }
                 ctx.fill(Path(ellipseIn: CGRect(x: c.x - 3.4, y: c.y - 3.4, width: 6.8, height: 6.8)), with: .color(alarm ? Tone.ember : ink))
+            case .display:
+                // More light, more moon.
+                let r: CGFloat = 7.2, c = CGPoint(x: s.width / 2 - 0.4, y: s.height / 2 + 0.3), disc = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
+                let level = deck.screens.list.first?.level ?? 0.4, off = 3 + 4 * level
+                ctx.fill(disc, with: .color(ink)); ctx.clip(to: disc)
+                ctx.fill(disc.offsetBy(dx: off, dy: -off * 0.6), with: .color(Tone.fill(suit)))
             }
         }
     }

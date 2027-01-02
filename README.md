@@ -2,7 +2,7 @@
 
 # Cloche
 
-Your whole menu bar, under glass. Cloche tucks every menu bar icon under one small dome. Click it to get to your icons and see your Mac's storage, memory, CPU and network, as a deck of cards or one pane of glass. Quit it and every icon goes back.
+Your whole menu bar, under glass. Cloche tucks every menu bar icon under one small dome. Click it to get to your icons and see your Mac's storage, memory, CPU and network, dim your displays or turn them off, as a deck of cards or one pane of glass. Quit it and every icon goes back.
 
 **[Download Cloche](https://github.com/Khizarshah01/cloche/releases/latest)**. Free, and checked by Apple. Needs a Mac with an Apple chip (M1 or newer) and macOS 27 or later.
 
@@ -50,13 +50,14 @@ Commits start with `feat:`, `fix:`, `test:`, `docs:`, `build:` or `chore:`.
 - **Removing:** "Remove Cloche…" in settings puts every icon back, forgets the settings and moves Cloche to the Trash. Dragging Cloche to the Trash or deleting it while it runs puts the icons back too (`Leave.swift`).
 - **Hiding:** Cloche turns off an app's own "Allow in the Menu Bar" switch (System Settings › Menu Bar). It writes down each switch before touching it (`ledger`) and turns those back on when it quits. After a crash, open Cloche again and quit it.
 - **Opening:** a hidden app's menu is read through Accessibility and shown under its picture. If there is no readable menu, Cloche presses the hidden icon, and as a last resort shows it for a moment.
-- **Cards:** each answers one question, names who is behind the answer and offers something to do. Storage: how much is left. Memory: is it a problem (macOS's own pressure verdict) and who has it. CPU: is it struggling and who is doing it. Network: does it work, who is using it, how fast is it. Clicking an app offers Show and Quit.
+- **Cards:** each answers one question, names who is behind the answer and offers something to do. Storage: how much is left. Memory: is it a problem (macOS's own pressure verdict) and who has it. CPU: is it struggling and who is doing it. Network: does it work, who is using it, how fast is it. Display: is it too bright, or should it be off. Clicking an app offers Show and Quit.
 - **Styles:** Deck and Pane, picked in settings (`Style` in `Pane.swift`). Both use the same readings, icons and actions. In Pane a clicked tile grows to fill the glass and the others fold into a dock; its layout is in `PaneMap`, shared by the drawing (`PaneView.swift`) and the clicks (`DeckPanel`, "The pane").
 - **Readings:** `Vitals.swift` asks the system directly; per-app traffic comes from `nettop`. Closed, only the network and core counters are read, every two seconds.
+- **Displays:** `Screens.swift` changes the light in the display's own hardware: Apple's DisplayServices for a MacBook's own, DDC/CI over the cable for any other, the method of the MIT-licensed [MonitorControl](https://github.com/MonitorControl/MonitorControl). Both are private. The last 30% of the scale also lowers a monitor's contrast, because many still glow at brightness 0; Cloche writes the old contrast down and puts it back when it quits. "Turn off my screen" runs `pmset displaysleepnow` once your hand is still, and again if only a finger resting on a Magic Mouse woke it.
 - **What goes online:** while the deck is open, Cloche loads Apple's `captive.apple.com` page to see whether the internet answers. "Test my speed" runs macOS's `networkQuality`, download only, up to 6 seconds, and only when pressed.
 - **Stubborn icons:** after hiding, Cloche looks at the real bar and flips the switch again for anything still showing, also after wake and unlock. If macOS has an app's switch tied to a stray copy of it, Cloche adds the installed app to that entry (`SwitchList.mend`).
 - **Access:** `Access.swift` reads macOS's own record of apps using System & App Protection Override. The card's switch hides macOS's capsule for the apps listed at that moment, through the same list System Settings uses; it needs one file allowed once. An app that isn't on the list brings the capsule back. macOS then shows a small icon in the capsule's place; it has no switch for that icon, so Cloche adds one (`adoptPill`) and turns it off, and looks again every five seconds. Cloche notes what it added and takes only that out again, on switching off or quitting. Nothing but a click turns it on.
-- **Moves:** throw or swipe a card, pull it down or press Space to lay all six out, push it up to close, 1 to 6 for a card, type to find an icon. In Pane: click a tile or press 2 to 6, Tab or swipe for the next, Escape to fold it back.
+- **Moves:** throw or swipe a card, pull it down or press Space to lay all seven out, push it up to close, 1 to 7 for a card, type to find an icon. In Pane: click a tile or press 2 to 6, Tab or swipe for the next, Escape to fold it back.
 - **Not handled:** macOS's own icons (Wi-Fi, battery, clock) stay in the bar.
 
 The switch file format is undocumented and may change in a macOS update. The notes published by the MIT-licensed CapyBar and MenuBarHider projects were the guide to it; no code was copied.

@@ -11,6 +11,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
     @ObservationIgnored let plink = Plink()
     @ObservationIgnored let vitals = Vitals()
     @ObservationIgnored let access = Access()
+    @ObservationIgnored let screens = Screens()
     @ObservationIgnored private var pillWatch: Timer?
     @ObservationIgnored private var window: NSWindow?
     @ObservationIgnored private var extras: [String: Extra] = [:]
@@ -45,7 +46,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
         icon.item.button?.action = #selector(iconPressed)
         icon.item.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
 
-        panel = DeckPanel(vitals: vitals, access: access)
+        panel = DeckPanel(vitals: vitals, access: access, screens: screens)
         panel.onPick = { [weak self] in self?.pick($0, secondary: $1) }
         panel.onRelease = { [weak self] b in
             guard let self, let x = extras[b.id] else { return }
@@ -58,6 +59,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
         panel.onClient = { [weak self] in self?.offer($0, at: $1) }
         panel.onQuiet = { [weak self] in self?.flipQuiet() }
         panel.onSettings = { [weak self] in self?.panel.dismiss(); self?.showWindow() }
+        panel.onOff = { [weak self] in self?.panel.dismiss(); self?.screens.turnOff() }
         panel.onClosed = { [weak self] in
             guard let self else { return }
             icon.set(level: level, gulp: 2.6); plink.rest(); vitals.watch(window?.isVisible == true); access.watch(window?.isVisible == true)
@@ -329,7 +331,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
         guard ready else { return showWindow() }
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main ?? NSScreen.screens[0]
-        load(); vitals.watch(true); access.watch(true); offerHint()
+        load(); vitals.watch(true); access.watch(true); screens.read(); offerHint()
         // Someone new can reach into other apps: that card comes first.
         panel.open(from: anchor(on: screen, mouse: byMouse ? mouse : nil), on: screen, showing: suit ?? (access.fresh.isEmpty ? .icons : .access))
         icon.set(level: 0, gulp: -1.6)
@@ -432,6 +434,9 @@ final class Cloche: NSObject, NSApplicationDelegate {
         }
         guard suit != .access else {
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!); return
+        }
+        guard suit != .display else {
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Displays-Settings.extension")!); return
         }
         let id = "com.apple.ActivityMonitor", tab = [Suit.cpu: 0, .memory: 1, .network: 4][suit] ?? 0
         guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
@@ -545,6 +550,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
                 let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/killall"); p.arguments = ["MenuBarAgent"]; try? p.run()
             })
         }
+        menu.addItem(Act("Turn Off Screen") { [weak self] in self?.screens.turnOff() })
         menu.addItem(Act(ready ? "Settings…" : "Finish Setup…") { [weak self] in self?.showWindow() })
         menu.addItem(.separator())
         menu.addItem(Act("Quit Cloche") { NSApp.terminate(nil) })

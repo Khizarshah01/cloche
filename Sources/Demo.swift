@@ -30,6 +30,9 @@ import SwiftUI
         if CommandLine.arguments.dropFirst().first == "leave" { leaveTest(); return }
         Task { @MainActor in
             await wait(0.8)
+            let one = [Screens.Screen(id: 1, name: "LG UltraFine", level: 0.72)], two = [Screens.Screen(id: 2, name: "Built-in Display", builtIn: true, level: 0.84), Screens.Screen(id: 1, name: "LG UltraFine", level: 0.4)]
+            let three = two + [Screens.Screen(id: 3, name: "Studio Display", level: 0.6)]
+            cloche.screens.pretend(one)
             if CommandLine.arguments.contains("--button"), let w = NSApp.windows.first(where: { $0.title == "Cloche" && $0.frame.width > 400 }) {
                 await wait(0.7)
                 func press(_ t: NSEvent.EventType) { NSApp.postEvent(NSEvent.mouseEvent(with: t, location: NSPoint(x: 435, y: w.frame.height - 399), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!, atStart: false) }
@@ -49,7 +52,7 @@ import SwiftUI
                 w.setFrameOrigin(NSPoint(x: s.frame.minX + 40, y: s.frame.minY + 200)); if part == "setup" { await wait(0.5); let f = w.frame; region = CGRect(x: f.minX, y: main - f.maxY, width: f.width, height: f.height); subject = w.contentView; await shot("steps") }; w.level = .floating + 1; cloche.demoReady(part == "setuppane" ? .pane : .deck); await wait(2.2); subject = w.contentView
                 let f = w.frame; region = CGRect(x: f.minX, y: main - f.maxY, width: f.width, height: f.height); await shot(part); exit(0)
             }
-            if part.hasPrefix("pane") || part == "deck" { cloche.demoStyle(part == "deck" ? .deck : .pane); if let p = CommandLine.arguments.last, let i = NSImage(contentsOfFile: p) { let v = NSImageView(frame: bg.contentView!.bounds); v.image = i; v.imageScaling = .scaleAxesIndependently; bg.contentView = v } } else { cloche.demoStyle(.deck) }
+            if part.hasPrefix("pane") || part == "deck" || part == "display" { cloche.demoStyle(part.hasPrefix("pane") ? .pane : .deck); if let p = CommandLine.arguments.last, let i = NSImage(contentsOfFile: p) { let v = NSImageView(frame: bg.contentView!.bounds); v.image = i; v.imageScaling = .scaleAxesIndependently; bg.contentView = v } } else { cloche.demoStyle(.deck) }
             if part == "alerts" { await alertsTest(cloche.access); exit(0) }
             if part == "still" { await wait(0.8); await stillTest(cloche, x, s); exit(0) }
             await wait(2.4)
@@ -65,6 +68,23 @@ import SwiftUI
                     deck.show(c); await wait(1.3); await shot(n); deck.hover(p); await wait(0.45); await shot(n + "_h"); deck.hover(nil)
                 }
             case "deck": await wait(1.6); await shot("deck")
+            case "display":
+                await wait(5); deck.show(.display); await wait(1.6); await shot("display")
+                deck.hover(at(150, 225)); await wait(0.5); await shot("display_h"); deck.hover(nil)
+                deck.dimmer.held = 1; deck.hover(at(290, 225)); cloche.screens.set(1, deck.dimmer.move(70 + 236, of: 236)); await wait(0.5); await shot("display_end"); deck.dimmer.letGo()
+                deck.hover(at(144, 305)); cloche.screens.pretend([.init(id: 1, name: "LG UltraFine", level: 0.03)]); await wait(0.5); await shot("display_dark"); deck.hover(nil)
+                cloche.screens.pretend(two); await wait(0.5); await shot("display_two"); cloche.screens.pretend(three); await wait(0.5); await shot("display_three")
+                cloche.screens.pretend([]); await wait(0.5); await shot("display_none")
+                cloche.screens.pretend(one); deck.spread(true); await wait(1.6); await shot("display_hand")
+            case "panedisplay":
+                let p = deck.pane
+                @MainActor func to(_ q: CGPoint) { deck.hover(CGPoint(x: p.home.x + q.x, y: p.home.y + q.y)) }
+                deck.access.pretend(someApps, known: Set(someApps.map(\.id)), quiet: false)
+                await wait(6); await shot("pd_one"); let l = PaneMap.line(0, p.rows); to(CGPoint(x: l.minX + l.width * 0.45, y: l.midY)); await wait(0.5); await shot("pd_hover")
+                let o = PaneMap.off(p.rows); to(CGPoint(x: o.midX, y: o.midY)); await wait(0.5); await shot("pd_off"); deck.hover(nil)
+                p.focus = .cpu; await wait(1.1); await shot("pd_cpu"); p.focus = nil
+                cloche.screens.pretend(two); await wait(1.1); let m = PaneMap.line(1, p.rows); to(CGPoint(x: m.midX, y: m.midY)); await wait(0.5); await shot("pd_two"); deck.hover(nil)
+                cloche.screens.pretend([]); await wait(1.1); await shot("pd_none"); cloche.screens.pretend(one); await wait(1.1); await shot("pd_last")
             case "pane", "panewhite":
                 let p = deck.pane, k = part == "pane" ? "p" : "w"
                 @MainActor func on(_ r: CGRect) -> CGPoint { CGPoint(x: p.home.x + r.midX, y: p.home.y + r.midY) }
@@ -152,7 +172,7 @@ import SwiftUI
         key(124, ""); await wait(0.6); ok("right arrow", deck.front == .cpu); key(123, ""); await wait(0.6); ok("left arrow", deck.front == .memory)
         key(49, " "); ok("space lays out", deck.isSpread); key(49, " "); ok("space stacks", !deck.isSpread); await wait(0.6)
         key(18, "1"); await wait(0.7); key(125, ""); ok("down arrow enters the icons", deck.tray.focus != nil); key(36, "\r"); ok("return opens an icon", picked.count == 2)
-        for _ in 0..<12 { deck.flip(); await wait(0.02) }; await wait(1); ok("fast flipping settles", deck.cards.allSatisfy { abs($0.pos.x - deck.rest.x) < 92 } && deck.front == .icons)
+        for _ in 0..<Suit.count * 2 { deck.flip(); await wait(0.02) }; await wait(1); ok("fast flipping settles", deck.cards.allSatisfy { abs($0.pos.x - deck.rest.x) < 107 } && deck.front == .icons)
         var met: [String] = [], quiets = 0; panel.onClient = { c, _ in met.append(c.id) }; panel.onQuiet = { quiets += 1 }
         key(22, "6"); await wait(0.9); ok("key 6 shows Access", deck.front == .access)
         deck.access.pretend(someApps, known: Set(someApps.map(\.id)), quiet: false); await wait(0.2)
@@ -160,6 +180,14 @@ import SwiftUI
         click(at(q.x, q.y)); ok("click an app with access", met == [posts[1].id])
         click(at(144, 305)); ok("capsule switch", quiets == 1 && went.count == m)
         click(at(140, 80)); ok("click the card opens its settings", went.last == .access)
+        var offs = 0; panel.onOff = { offs += 1 }
+        func light() -> Double { deck.screens.list[0].level ?? -1 }
+        key(26, "7"); await wait(0.9); ok("key 7 shows Display", deck.front == .display); let w = went.count
+        click(at(26 + 118, 220)); ok("click the scale sets the light", abs(light() - 0.5) < 0.03 && went.count == w)
+        await drag(at(144, 220), at(203, 224)); ok("drag changes the light, not the card", abs(light() - 0.75) < 0.03 && deck.front == .display && deck.grab == nil)
+        await drag(at(203, 220), at(-60, 220)); ok("pulled past the end stays at nothing", light() == 0 && deck.front == .display && deck.dimmer.held == nil)
+        click(at(144, 305)); ok("the moon turns the screen off", offs == 1 && went.count == w)
+        click(at(140, 80)); ok("click the card opens Displays", went.last == .display)
         await drag(at(140, 40), at(142, -90)); ok("push up closes", !deck.isOpen); await wait(0.8); ok("window is gone", !panel.isVisible)
         print(bad == 0 ? "ALL MOVES PASSED" : "\(bad) FAILED")
     }
@@ -203,6 +231,10 @@ import SwiftUI
         await drag(on(b[0].target.x, b[0].target.y), on(b[1].target.x, b[1].target.y)); ok("drag reorders icons", deck.tray.beads[1].id == b[0].id); await wait(0.3)
         let t = deck.tray.beads[1].target; await drag(on(t.x, t.y), CGPoint(x: on(t.x, 0).x, y: deck.top - 6)); ok("drag to the bar keeps it there", kept == [b[0].id]); await wait(0.3)
         let g = PaneMap.settings(p.rows); click(g.midX, g.midY); ok("settings button", settings == 1)
+        var offs = 0; panel.onOff = { offs += 1 }
+        let scale = PaneMap.line(0, p.rows), o = PaneMap.off(p.rows); click(scale.midX, scale.midY); ok("click the scale sets the light", abs((deck.screens.list[0].level ?? -1) - 0.5) < 0.03 && p.focus == nil)
+        await drag(on(scale.midX, scale.midY), on(scale.maxX + 60, scale.midY)); ok("drag to full light", deck.screens.list[0].level == 1 && p.focus == nil && deck.dimmer.held == nil)
+        click(o.midX, o.midY); ok("the moon turns the screen off", offs == 1 && p.focus == nil)
         for s in [Suit.memory, .cpu, .storage, .network, .access] { tile(s); ok("\(s.name) opens", p.focus == s); await wait(0.5); inside(PaneMap.back); ok("\(s.name) folds back", p.focus == nil && went.isEmpty); await wait(0.3) }
         tile(.cpu); await wait(0.6); tile(.memory); ok("a dock chip swaps to its tile", p.focus == .memory); await wait(1.1)
         ok("tiles land where they belong", p.tiles.allSatisfy { $0.frame == PaneMap.place($0.suit, focus: p.focus, rows: p.rows).0 })

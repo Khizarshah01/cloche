@@ -12,7 +12,7 @@ struct SetupView: View {
     @State private var wantsLogin = true
     @State private var login = SMAppService.mainApp.status == .enabled
 
-    init(cloche: Cloche) { self.cloche = cloche; _deck = State(initialValue: Deck(vitals: cloche.vitals, access: cloche.access)); _glass = State(initialValue: Deck(vitals: cloche.vitals, access: cloche.access)) }
+    init(cloche: Cloche) { self.cloche = cloche; _deck = State(initialValue: Deck(vitals: cloche.vitals, access: cloche.access, screens: cloche.screens)); _glass = State(initialValue: Deck(vitals: cloche.vitals, access: cloche.access, screens: cloche.screens)) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -47,7 +47,7 @@ struct SetupView: View {
                     .background { Sheet(suit: s) }
                     .scaleEffect(0.42)
                     .rotationEffect(.degrees(dealt ? i * 5 : 0))
-                    .offset(x: dealt ? i * 74 : 0, y: dealt ? 40 + i * i * 6 : 190)
+                    .offset(x: dealt ? i * 370 / CGFloat(Suit.count - 1) : 0, y: dealt ? 40 + i * i * 6 : 190)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } }
         }
@@ -56,7 +56,7 @@ struct SetupView: View {
         .clipped()
         .animation(.spring(duration: 0.55, bounce: 0.25), value: cloche.style)
         .onAppear {
-            glass.tray.pane = true; glass.tray.beads = cloche.previewBeads(); glass.tray.open(); glass.pane.rows = glass.tray.paneRows; glass.pane.pose()
+            glass.tray.pane = true; glass.tray.beads = cloche.previewBeads(); glass.tray.open(); glass.pane.rows = glass.tray.paneRows; glass.pane.screens = cloche.screens.list.count; glass.pane.pose()
             for i in glass.tray.beads.indices { glass.tray.beads[i].pos = glass.tray.beads[i].target; glass.tray.beads[i].scale = 1 }
             deck.tray.beads = Array(cloche.previewBeads().prefix(8)); deck.tray.open()
             for i in deck.tray.beads.indices { deck.tray.beads[i].pos = deck.tray.beads[i].target; deck.tray.beads[i].scale = 1 }

@@ -9,7 +9,8 @@ enum Tone {
     static let citron = Color(red: 0.86, green: 0.96, blue: 0.27)
     static let sky = Color(red: 0.66, green: 0.79, blue: 1.0)
     static let blush = Color(red: 1.0, green: 0.70, blue: 0.82)
-    static func fill(_ s: Suit) -> Color { [paper, ink, sky, ember, citron, blush][s.rawValue] }
+    static let mint = Color(red: 0.55, green: 0.89, blue: 0.76)
+    static func fill(_ s: Suit) -> Color { [paper, ink, sky, ember, citron, blush, mint][s.rawValue] }
     static func text(_ s: Suit) -> Color { s == .storage ? .white : ink }
 }
 
@@ -25,6 +26,7 @@ struct Face: View {
             case .cpu: CPUFace(card: card, vitals: deck.vitals)
             case .network: NetworkFace(card: card, vitals: deck.vitals, gauges: deck.gauges)
             case .access: AccessFace(card: card, access: deck.access)
+            case .display: DisplayFace(card: card, screens: deck.screens, dimmer: deck.dimmer)
             }
         }
         .foregroundStyle(Tone.text(card.suit))
@@ -34,7 +36,7 @@ struct Face: View {
 
 // MARK: - Shared parts
 
-private struct Head: View {
+struct Head: View {
     let suit: Suit
     var body: some View {
         HStack {
@@ -60,7 +62,7 @@ private struct Figure: View {
 }
 
 /// The answer in a word, standing where the other cards have their number.
-private struct Answer: View {
+struct Answer: View {
     let word: String, note: String
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
