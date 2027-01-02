@@ -622,6 +622,43 @@ final class Cloche: NSObject, NSApplicationDelegate {
         say("drawn: \(await slots())")
         toggle(); say("OPEN"); try? await Task.sleep(for: .seconds(3.5)); say("deck open \(panel.deck.isOpen)"); panel.dismiss()
         try? await Task.sleep(for: .seconds(1))
+        say("settings list: \(apps.count) rows, \(apps.filter(\.open).count) open, repeated \(apps.count - Set(apps.map(\.id)).count)")
+        for id in CommandLine.arguments.dropFirst() where apps.contains(where: { $0.id == id }) {
+            let was = isKept(id)
+            for on in [true, false] {
+                keep(id, on); let t = Date(); var seen = false
+                while Date().timeIntervalSince(t) < 12 { try? await Task.sleep(for: .milliseconds(300)); seen = await slots().contains(id); if seen == on { break } }
+                say("\(id) \(on ? "left in the bar" : "hidden again"): \(seen == on ? "ok" : "NO") after \(String(format: "%.1f", Date().timeIntervalSince(t))) s, in list \(apps.contains { $0.id == id })")
+                try? await Task.sleep(for: .seconds(2))
+            }
+            if was { keep(id, true) }
+        }
+        for x in scan where CommandLine.arguments.contains("press:" + x.bundleID) {
+            func look() -> [CGWindowID: String] {
+                let w = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+                return Dictionary(w.filter { $0[kCGWindowOwnerPID as String] as? pid_t == x.pid }.map { i in
+                    let b = i[kCGWindowBounds as String] as? [String: CGFloat] ?? [:]
+                    return (i[kCGWindowNumber as String] as? CGWindowID ?? 0, "layer \(i[kCGWindowLayer as String] ?? "?") at \(Int(b["X"] ?? 0)),\(Int(b["Y"] ?? 0)) size \(Int(b["Width"] ?? 0))x\(Int(b["Height"] ?? 0))") }, uniquingKeysWith: { a, _ in a })
+            }
+            let before = look(), t = Date()
+            let real = CommandLine.arguments.contains("real")
+            if real { lending = true; _ = switches.lend(x.bundleID, true); try? await Task.sleep(for: .seconds(2))
+                Extras.queue.async { let e = Extras.elements(x.pid); if e.indices.contains(x.index) { _ = Extras.press(e[x.index]) } }
+            } else { openInPlace(x, name: x.bundleID) }
+            var new: [CGWindowID: String] = [:]
+            while Date().timeIntervalSince(t) < 7 { try? await Task.sleep(for: .milliseconds(150)); new = look().filter { before[$0.key] == nil }; if !new.isEmpty { break } }
+            let after = Date().timeIntervalSince(t), borrowed = lending
+            try? await Task.sleep(for: .milliseconds(700))
+            let kinds = await withCheckedContinuation { c in DispatchQueue.global().async { let e = Extras.elements(x.pid)
+                c.resume(returning: e.indices.contains(x.index) ? Extras.kids(e[x.index]).map { "\(Extras.text($0, kAXRoleAttribute) ?? "?")(\(Extras.kids($0).count))" } : []) } }
+            say("windows before \(before.values.sorted()) now \(look().values.sorted())")
+            say("press \(x.bundleID): \(new.isEmpty ? "no window" : new.values.sorted().joined(separator: "; ")) after \(String(format: "%.1f", after)) s, icon borrowed \(borrowed), in front \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?"), under the icon \(kinds)")
+            try? await Task.sleep(for: .seconds(1.2))
+            for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.postToPid(x.pid) }
+            if real { _ = switches.lend(x.bundleID, false); lending = false }
+            try? await Task.sleep(for: .seconds(2)); say("  still open after escape: \(look().filter { new[$0.key] != nil }.count)")
+        }
+        say("drawn at the end: \(await slots())")
         try? await Task.sleep(for: .seconds(1)); say("DONE")
     }
     #endif
