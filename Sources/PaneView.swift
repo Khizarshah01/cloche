@@ -19,14 +19,15 @@ struct PaneView: View {
             ZStack(alignment: .topLeading) {
                 Color.clear
                 ForEach(pane.tiles) { Tile(tile: $0, deck: deck) }
-                let b = PaneMap.settings(pane.rows), over = pane.pointer.map(b.contains) ?? false
+                let b = PaneMap.settings(pane.rows, focus: pane.focus), over = pane.pointer.map(b.contains) ?? false
                 Image(systemName: "slider.horizontal.3").font(.system(size: 14, weight: .medium)).frame(width: b.width, height: b.height)
                     .background(Circle().fill(.white.opacity(over ? 0.24 : 0.12))).position(x: b.midX, y: b.midY)
+                    .animation(.spring(duration: 0.35, bounce: 0.2), value: pane.focus == nil)
                     .accessibilityElement().accessibilityLabel(L("Settings")).accessibilityAddTraits(.isButton)
                 IconName(deck: deck)
                 if let held = deck.tray.beads.first(where: { $0.id == deck.tray.held }) { BeadView(bead: held, tray: deck.tray) }
             }
-            .frame(width: PaneMap.width, height: PaneMap.height(pane.rows))
+            .frame(width: PaneMap.width, height: pane.full.height)
             .mask(alignment: .topLeading) {
                 // What is on the glass never shows outside it, except an icon being carried to the menu bar.
                 RoundedRectangle(cornerRadius: r, style: .continuous).frame(width: max(8, s.width), height: max(8, s.height)).offset(x: s.minX - pane.home.x, y: s.minY - pane.home.y)

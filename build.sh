@@ -8,7 +8,7 @@ OUT=build/Cloche.app; FLAGS=(-O)
 [[ $1 == verify ]] && { OUT=build/ClocheVerify.app; FLAGS=(-O -D VERIFY) }
 [[ $1 == release ]] && OUT=build/release/Cloche.app
 rm -rf $OUT; mkdir -p $OUT/Contents/MacOS $OUT/Contents/Resources
-xcrun swiftc -swift-version 5 -target arm64-apple-macos27.0 $FLAGS Sources/*.swift -o $OUT/Contents/MacOS/Cloche
+xcrun swiftc -swift-version 5 -target arm64-apple-macos26.0 $FLAGS Sources/*.swift -o $OUT/Contents/MacOS/Cloche
 cp Resources/Info.plist $OUT/Contents/Info.plist
 [[ -f Resources/Cloche.icns ]] && cp Resources/Cloche.icns $OUT/Contents/Resources/
 for lproj in Resources/*.lproj(N); do cp -R "$lproj" $OUT/Contents/Resources/; done

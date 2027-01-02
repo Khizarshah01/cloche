@@ -4,7 +4,7 @@
 
 Your whole menu bar, under glass. Cloche tucks every menu bar icon under one small dome. Click it to get to your icons and see your Mac's storage, memory, CPU and network, as a deck of cards or one pane of glass. Quit it and every icon goes back.
 
-**[Download Cloche](https://github.com/Khizarshah01/cloche/releases/latest)**. Free, and checked by Apple. Needs a Mac with an Apple chip (M1 or newer) and macOS 27 or later.
+**[Download Cloche](https://github.com/Khizarshah01/cloche/releases/latest)**. Free, and checked by Apple. Needs a Mac with an Apple chip (M1 or newer) and macOS 26 or later.
 
 | Pane | Deck |
 |---|---|
@@ -55,8 +55,8 @@ Commits start with `feat:`, `fix:`, `test:`, `docs:`, `build:` or `chore:`.
 - **Readings:** `Vitals.swift` asks the system directly; per-app traffic comes from `nettop`. Closed, only the network and core counters are read, every two seconds.
 - **What goes online:** while the deck is open, Cloche loads Apple's `captive.apple.com` page to see whether the internet answers. "Test my speed" runs macOS's `networkQuality`, download only, up to 6 seconds, and only when pressed.
 - **Stubborn icons:** after hiding, Cloche looks at the real bar and flips the switch again for anything still showing, also after wake and unlock. If macOS has an app's switch tied to a stray copy of it, Cloche adds the installed app to that entry (`SwitchList.mend`).
-- **Access:** `Access.swift` reads macOS's own record of apps using System & App Protection Override. The card's switch hides macOS's capsule for the apps listed at that moment, through the same list System Settings uses; it needs one file allowed once. An app that isn't on the list brings the capsule back. macOS then shows a small icon in the capsule's place; it has no switch for that icon, so Cloche adds one (`adoptPill`) and turns it off, and looks again every five seconds. Cloche notes what it added and takes only that out again, on switching off or quitting. Nothing but a click turns it on.
-- **Moves:** throw or swipe a card, pull it down or press Space to lay all six out, push it up to close, 1 to 6 for a card, type to find an icon. In Pane: click a tile or press 2 to 6, Tab or swipe for the next, Escape to fold it back.
+- **Access** (macOS 27 only, macOS 26 has no such record and no such card): `Access.swift` reads macOS's own record of apps using System & App Protection Override. The card's switch hides macOS's capsule for the apps listed at that moment, through the same list System Settings uses; it needs one file allowed once. An app that isn't on the list brings the capsule back. macOS then shows a small icon in the capsule's place; it has no switch for that icon, so Cloche adds one (`adoptPill`) and turns it off, and looks again every five seconds. Cloche notes what it added and takes only that out again, on switching off or quitting. Nothing but a click turns it on.
+- **Moves:** throw or swipe a card, pull it down or press Space to lay them all out, push it up to close, 1 to 6 for a card, type to find an icon. In Pane: click a tile or press 2 to 6, Tab or swipe for the next, Escape to fold it back.
 - **Not handled:** macOS's own icons (Wi-Fi, battery, clock) stay in the bar.
 
 The switch file format is undocumented and may change in a macOS update. The notes published by the MIT-licensed CapyBar and MenuBarHider projects were the guide to it; no code was copied.

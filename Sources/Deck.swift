@@ -5,6 +5,15 @@ enum Suit: Int, CaseIterable, Identifiable {
     case icons, storage, memory, cpu, network, access
     var id: Int { rawValue }
     var name: String { [L("Icons"), L("Storage"), L("Memory"), L("CPU"), L("Network"), L("Access")][rawValue] }
+    /// macOS 26 keeps no record of who can control the Mac, so there the last card isn't dealt.
+    static let hasAccess: Bool = {
+        #if DEMO
+        return !CommandLine.arguments.contains("--five")
+        #else
+        if #available(macOS 27, *) { return true } else { return false }
+        #endif
+    }()
+    static let allCases: [Suit] = [.icons, .storage, .memory, .cpu, .network] + (hasAccess ? [.access] : [])
     static let count = allCases.count
 }
 
@@ -27,7 +36,7 @@ final class Card: Identifiable {
     init(_ s: Suit) { suit = s }
 }
 
-/// Six cards on springs. They hang from the menu bar as a stack, or lie side by side as a hand.
+/// The cards, on springs. They hang from the menu bar as a stack, or lie side by side as a hand.
 @Observable @MainActor
 final class Deck {
     static let size = CGSize(width: 288, height: 356)
