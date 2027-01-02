@@ -175,8 +175,9 @@ final class Cloche: NSObject, NSApplicationDelegate {
             let t = x.title.flatMap { $0 == name || $0.count > 30 ? nil : $0 }
             beads.append(Bead(id: id, name: name, detail: t, icon: image))
         }
-        for r in closedRows(beside: Set(rows.keys), in: now) { rows[r.id] = r }
-        apps = rows.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        // The icons there are now come first; there can be many more apps that are closed.
+        let byName: (AppRow, AppRow) -> Bool = { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        apps = rows.values.sorted(by: byName) + closedRows(beside: Set(rows.keys), in: now).sorted(by: byName)
         let order = UserDefaults.standard.stringArray(forKey: "order") ?? []
         found = beads.sorted {
             let a = order.firstIndex(of: $0.id) ?? .max, b = order.firstIndex(of: $1.id) ?? .max
