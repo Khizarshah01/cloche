@@ -39,8 +39,13 @@ extension Cloche {
     func putBack() -> Bool {
         unfolded = true                     // from here on nothing gets hidden again
         panel.dismiss()
-        let icons = switches.restoreAll(); access.standDown()
-        return icons && switches.ledger.isEmpty
+        return restoreSettings()
+    }
+    func restoreSettings() -> Bool {
+        // Each step keeps its own recovery records on failure. Always try both.
+        let icons = switches.restoreAll()
+        let alerts = access.standDown()
+        return icons && alerts
     }
     func askToRemove() {
         let a = NSAlert(); a.messageText = "Remove Cloche from this Mac?"
@@ -50,9 +55,8 @@ extension Cloche {
     }
     func remove() {
         guard putBack() else {
-            unfolded = false; sync()
-            let a = NSAlert(); a.messageText = "macOS didn’t let Cloche put your icons back"
-            a.informativeText = "Cloche is still here. Turn the icons on in System Settings › Menu Bar, then drag Cloche to the Trash."; a.runModal(); return
+            let a = NSAlert(); a.messageText = "Cloche couldn’t restore all settings"
+            a.informativeText = "Try “Remove Cloche” again. If it still fails, restore hidden icons and access alerts in System Settings under Menu Bar and Privacy & Security before moving Cloche to the Trash."; a.runModal(); return
         }
         try? SMAppService.mainApp.unregister()
         home = nil

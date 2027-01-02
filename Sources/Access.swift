@@ -89,7 +89,7 @@ final class Access {
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.quiet = false; self?.save() } }
         }
     }
-    func standDown() { Self.queue.sync { _ = Pill.restore() } }
+    @discardableResult func standDown() -> Bool { Self.queue.sync { Pill.restore() } }
 }
 
 /// macOS's list of apps whose capsule is hidden: the same list System Settings changes, app by app.
@@ -98,7 +98,7 @@ enum Pill {
     static let file = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Preferences/com.apple.universalaccess.plist")
     private static let source = "com.apple.universalaccess"
     #if DEMO
-    static let domain = "com.khizar.cloche.fixture"                                   // tests never touch the real list
+    static let domain = "com.khizar.cloche.fixture.\(getpid())"
     #else
     static let domain = source
     #endif
@@ -158,6 +158,7 @@ enum Pill {
     }
     static func restore(_ only: [String]? = nil) -> Bool {
         let mine = ledger.filter { only?.contains($0) ?? true }
+        guard !mine.isEmpty else { return true }
         guard let now = saved() else { return false }
         let out = mine.filter(now.contains)
         guard out.isEmpty || write(out, false) else { return false }
