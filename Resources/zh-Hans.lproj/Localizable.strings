@@ -1,0 +1,177 @@
+/* Suits */
+"Icons" = "图标";
+"Storage" = "存储";
+"Memory" = "内存";
+"CPU" = "CPU";
+"Network" = "网络";
+"Access" = "权限";
+
+/* Styles */
+"Deck" = "卡片";
+"Pane" = "面板";
+"One card at a time" = "每次展开一张卡片";
+"Everything at once, on glass" = "一块玻璃，一屏尽览";
+
+/* Setup & Settings */
+"Every menu bar icon, in one place" = "所有菜单栏图标，收纳于此";
+"macOS guards the menu bar, so Cloche needs your OK twice. Quit Cloche and every icon comes back." = "macOS 对菜单栏有系统保护，因此 Cloche 需要你授权两次。退出 Cloche 后，所有图标都会自动恢复。";
+"Let Cloche open your icons" = "允许 Cloche 打开你的图标";
+"In the list that opens, click + and choose Cloche, then turn it on. macOS calls this Accessibility." = "在打开的列表中点击 + 并选择 Cloche，然后开启开关。macOS 将这项权限称为「辅助功能」。";
+"Open Settings" = "打开设置";
+"Let Cloche tuck them away" = "允许 Cloche 收纳图标";
+"Cloche flips the same switches as System Settings › Menu Bar. The right folder is already picked; click Allow." = "Cloche 切换的是「系统设置 › 菜单栏」中的原生开关。目标文件夹已自动选中，直接点击「允许」即可。";
+"Choose Folder" = "选择文件夹";
+"Open Cloche when your Mac starts" = "登录 Mac 时自动打开 Cloche";
+"Done" = "已完成";
+"Style" = "外观风格";
+"Kept in Cloche" = "收纳在 Cloche 中";
+"Turn one off to leave it in the menu bar." = "关闭开关即可将该图标保留在菜单栏。";
+"Apps show up here once they put an icon in the menu bar." = "当应用在菜单栏显示图标后，会出现在这里。";
+"Not open" = "未打开";
+"Open at login" = "登录时自动打开";
+"Animate opening and closing" = "打开和关闭时播放动画";
+"Play a note as the pointer crosses each icon" = "指针划过每个图标时播放提示音";
+"Open from anywhere" = "全局快捷键";
+"Cloche %@" = "Cloche %@";
+"Updates" = "检查更新";
+"Contact" = "问题反馈";
+"Remove Cloche…" = "卸载 Cloche…";
+
+/* Deck & Pane */
+"Settings" = "设置";
+"Lay out all cards" = "平铺所有卡片";
+"Stack them" = "收起为叠放";
+"Lay them all out" = "平铺全部卡片";
+"Click a tile to open it. Type to find an icon." = "点击磁贴展开详情，直接打字可搜索图标。";
+"Swipe or throw a card. Space lays them all out." = "滑动或轻抛切换卡片，按空格键平铺全部。";
+"Open %@ in macOS" = "在系统中打开%@";
+"Back" = "返回";
+
+/* Icons */
+"Let go to keep it in the menu bar" = "松手即可保留在菜单栏";
+"Drag it up to the menu bar, or reorder" = "拖到菜单栏以常驻，或拖拽排序";
+"Click to open" = "点击打开";
+"No icon with that name" = "找不到该名称的图标";
+"No icon called “%@”" = "找不到名为“%@”的图标";
+"No icons tucked away" = "暂无已收纳图标";
+"icon" = "个图标";
+"icons" = "个图标";
+
+/* Storage */
+"GB free" = "GB 可用";
+"Each dot is 1 gigabyte" = "每个圆点代表 1 GB";
+"Each dot is %d gigabytes" = "每个圆点代表 %d GB";
+"Getting low: %d of %d GB used" = "空间偏低：已用 %d / %d GB";
+"%d of %d GB used" = "已用 %d / %d GB";
+
+/* Memory */
+"Full" = "告急";
+"Tight" = "偏紧";
+"Fine" = "正常";
+"%@ of %d GB" = "%@ / %d GB";
+"Quit something big" = "建议退出大内存应用";
+"Getting crowded" = "内存开始吃紧";
+
+/* CPU */
+"Calm" = "空闲";
+"Busy" = "繁忙";
+"Flat out" = "满载";
+"%d%% in use" = "已占用 %d%%";
+"%d%% in use, warm" = "已占用 %d%%，偏热";
+"%d%% in use, %@" = "已占用 %d%%，%@";
+"getting warm" = "偏热";
+"hot and slowed down" = "过热降频";
+"too hot, slowed down" = "严重过热降频";
+"macOS and the rest" = "macOS 与其他进程";
+
+/* Network */
+"Strong Wi-Fi" = "Wi-Fi 信号强";
+"Fair Wi-Fi" = "Wi-Fi 信号一般";
+"Weak Wi-Fi" = "Wi-Fi 信号弱";
+"By cable" = "有线网络";
+"Checking" = "检测中";
+"Online" = "在线";
+"Weak Wi-Fi: move closer to the router" = "Wi-Fi 信号弱，请靠近路由器";
+"No internet" = "无互联网";
+"The cable works; the trouble is beyond it" = "网线已连接，但外网不可达";
+"Wi-Fi works; the trouble is beyond it" = "Wi-Fi 已连接，但外网不可达";
+"Offline" = "离线";
+"Not connected to any network" = "未连接到任何网络";
+"Fast, even for big downloads" = "很快，大型下载也很流畅";
+"Good for 4K and video calls" = "适合 4K 视频与高清通话";
+"Good for calls and HD video" = "适合通话与高清视频";
+"Slow: expect some waiting" = "偏慢，加载可能需要等待";
+"Testing your download speed" = "正在测试下载速度";
+"%d s ago: %@ down, %@ up" = "%d 秒前：下载 %@，上传 %@";
+"No app is using it right now" = "当前暂无应用使用网络";
+"Testing" = "测速中";
+"Test again" = "重新测速";
+"Test my speed" = "开始测速";
+"%@ down" = "下载 %@";
+"One moment" = "稍候";
+"Click to see why" = "点击查看原因";
+
+/* Access */
+"%d apps" = "%d 个应用";
+"%@ is new" = "新增 %@";
+"now" = "刚刚";
+"%d min ago" = "%d 分钟前";
+"%d h ago" = "%d 小时前";
+"No app controls your Mac" = "暂无应用控制你的 Mac";
+"1 app can control your Mac" = "1 个应用可控制你的 Mac";
+"%d apps can control your Mac" = "%d 个应用可控制你的 Mac";
+"Follows your keyboard and mouse" = "监听键盘与鼠标";
+"Has access, %@" = "拥有权限，%@";
+"Reached %@, %@" = "曾访问 %@，%@";
+"Reached %@ +%d, %@" = "曾访问 %@ 等 %d 项，%@";
+"app" = "个应用";
+"apps" = "个应用";
+"new app" = "个新应用";
+"new apps" = "个新应用";
+"%@ got access" = "%@ 获得了权限";
+"No app is reaching into others" = "暂无应用访问其他应用";
+"A new app brings the alert back" = "出现新应用时会恢复系统提示";
+"Can control your Mac" = "可控制你的 Mac";
+"Hide access alert" = "隐藏权限提示";
+
+/* Menus & Dialogs */
+"Show %@" = "显示 %@";
+"Quit %@" = "退出 %@";
+"See Everything in Activity Monitor" = "在「活动监视器」中查看详情";
+"Hide the Alert for %@" = "隐藏 %@ 的权限提示";
+"Show the Alert for %@" = "恢复显示 %@ 的权限提示";
+"Change Access in System Settings" = "在「系统设置」中更改权限";
+"macOS didn’t let Cloche hide the alert" = "macOS 未允许 Cloche 隐藏权限提示";
+"Nothing was changed. You can turn it off app by app in System Settings › Privacy & Security." = "未做任何更改。你可以在「系统设置 › 隐私与安全性」中逐个关闭。";
+"Keep in Menu Bar" = "保留在菜单栏";
+"Open %@" = "打开 %@";
+"Gather Icons" = "收纳全部图标";
+"Show All Icons" = "展开全部图标";
+"Refresh Menu Bar" = "刷新菜单栏";
+"Settings…" = "设置…";
+"Finish Setup…" = "完成初始化设置…";
+"Quit Cloche" = "退出 Cloche";
+"This folder is already the right one. Just click Allow." = "目标文件夹已自动选中，直接点击「允许」即可。";
+"Allow" = "允许";
+"To hide macOS’s access alert for these %d apps, select “com.apple.universalaccess.plist” and click Allow. A new app will still bring the alert back." = "要为这 %d 个应用隐藏 macOS 权限提示，请选中 “com.apple.universalaccess.plist” 后点击「允许」。出现新应用时仍会恢复提示。";
+"Remove Cloche from this Mac?" = "要从此 Mac 卸载 Cloche 吗？";
+"Your icons go back to the menu bar, then Cloche moves itself to the Trash." = "所有被收纳的图标会先恢复到菜单栏，随后 Cloche 会自动移到废纸篓。";
+"Remove Cloche" = "卸载 Cloche";
+"Cancel" = "取消";
+"Cloche couldn’t restore all settings" = "Cloche 无法恢复所有设置";
+"Try “Remove Cloche” again. If it still fails, restore hidden icons and access alerts in System Settings under Menu Bar and Privacy & Security before moving Cloche to the Trash." = "请重试“卸载 Cloche”。如果仍然失败，请先在「系统设置」的「菜单栏」与「隐私与安全性」中恢复被隐藏的图标和权限提示，再将 Cloche 移到废纸篓。";
+
+/* Display */
+"Display" = "显示器";
+"Turn Off Screen" = "关闭屏幕";
+"Turn off my screen" = "关闭我的屏幕";
+"Turn off my screens" = "关闭我的所有屏幕";
+"Bright" = "明亮";
+"Soft" = "柔和";
+"Dim" = "昏暗";
+"Dark" = "漆黑";
+"%d%% on %@" = "%d%%，%@";
+"%d displays" = "%d 台显示器";
+"Fixed" = "固定";
+"This display sets its own light" = "这台显示器自行调节亮度";
+"Built-in Display" = "内建显示器";

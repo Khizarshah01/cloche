@@ -61,8 +61,8 @@ struct Rays: View {
 }
 
 enum Light {
-    static func word(_ v: Double) -> String { v >= 0.6 ? "Bright" : v >= 0.3 ? "Soft" : v >= 0.05 ? "Dim" : "Dark" }
-    static func off(_ n: Int) -> String { n > 1 ? "Turn off my screens" : "Turn off my screen" }
+    static func word(_ v: Double) -> String { v >= 0.6 ? L("Bright") : v >= 0.3 ? L("Soft") : v >= 0.05 ? L("Dim") : L("Dark") }
+    static func off(_ n: Int) -> String { n > 1 ? L("Turn off my screens") : L("Turn off my screen") }
 }
 
 /// Is it too bright, or should it be off?
@@ -74,8 +74,8 @@ struct DisplayFace: View {
         let s = list.first { $0.id == dimmer.held } ?? over.map { list[$0] } ?? list.first
         ZStack(alignment: .topLeading) {
             Head(suit: .display)
-            if let s, let v = s.level { Answer(word: Light.word(v), note: n == 1 ? "\(Int((v * 100 * min(1, card.reveal)).rounded()))% on \(s.name)" : dimmer.held == nil && over == nil ? "\(n) displays" : s.name) }
-            else { Answer(word: "Fixed", note: "This display sets its own light") }
+            if let s, let v = s.level { Answer(word: Light.word(v), note: n == 1 ? L("%d%% on %@", Int((v * 100 * min(1, card.reveal)).rounded()), s.name) : dimmer.held == nil && over == nil ? L("%d displays", n) : s.name) }
+            else { Answer(word: L("Fixed"), note: L("This display sets its own light")) }
             ForEach(Array(list.enumerated()), id: \.element.id) { i, d in
                 let b = Dials.band(i, n), mine = dimmer.held == d.id, h: CGFloat = n == 1 ? 88 : n == 2 ? 24 : 13
                 if n > 1 {

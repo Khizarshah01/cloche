@@ -77,9 +77,9 @@ private struct Tabs: View {
                 .animation(.spring(duration: 0.35, bounce: 0.45), value: chosen)
                 .animation(.spring(duration: 0.25, bounce: 0.4), value: deck.hoverTab)
                 .position(x: deck.tabX(i), y: deck.tabsY)
-                .accessibilityElement().accessibilityLabel(i < Suit.count ? Suit(rawValue: i)!.name : "Lay out all cards").accessibilityAddTraits(.isButton)
+                .accessibilityElement().accessibilityLabel(i < Suit.count ? Suit(rawValue: i)!.name : L("Lay out all cards")).accessibilityAddTraits(.isButton)
             }
-            if let text = deck.hoverTab.map({ $0 < Suit.count ? Suit(rawValue: $0)!.name : deck.isSpread ? "Stack them" : "Lay them all out" }) ?? deck.hint {
+            if let text = deck.hoverTab.map({ $0 < Suit.count ? Suit(rawValue: $0)!.name : deck.isSpread ? L("Stack them") : L("Lay them all out") }) ?? deck.hint {
                 Text(text).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white).lineLimit(1).fixedSize()
                     .padding(.horizontal, 12).padding(.vertical, 6).glassEffect(.regular.tint(.black.opacity(0.5)), in: .capsule)
                     .position(x: deck.hoverTab.map { deck.tabX($0) } ?? deck.stage, y: deck.tabsY + 46)

@@ -46,7 +46,7 @@ final class Screens {
             else if let info = Private.about?(id)?.takeRetainedValue() as NSDictionary?, let place = info["IODisplayLocation"] as? String, let c = cables[place] {
                 if case .cable(_, let t) = wires[id] { next[id] = .cable(c, t) } else { next[id] = .cable(c, Traits()) }
             } else { continue }
-            found.append(Screen(id: id, name: own ? "Built-in Display" : s.localizedName, builtIn: own, level: all.first { $0.id == id }?.level))
+            found.append(Screen(id: id, name: own ? L("Built-in Display") : s.localizedName, builtIn: own, level: all.first { $0.id == id }?.level))
         }
         all = found; wires = next; wanted = wanted.filter { next[$0.key] != nil }
         read()
