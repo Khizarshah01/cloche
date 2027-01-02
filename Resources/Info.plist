@@ -15,4 +15,11 @@
 <key>LSUIElement</key><true/>
 <key>ClochePage</key><string>https://github.com/Khizarshah01/cloche/releases/latest</string>
 <key>ClocheContact</key><string>https://github.com/Khizarshah01/cloche/issues</string>
+<key>SUFeedURL</key><string>https://github.com/Khizarshah01/cloche/releases/latest/download/appcast.xml</string>
+<key>SUEnableAutomaticChecks</key><false/>
+<key>SUAutomaticallyUpdate</key><false/>
+<key>SUAllowsPackageUpdates</key><false/>
+<key>SUVerifyUpdateBeforeExtraction</key><true/>
+<key>SURequireSignedFeed</key><true/>
+<key>SURequireFeedBundleIdentifier</key><true/>
 </dict></plist>

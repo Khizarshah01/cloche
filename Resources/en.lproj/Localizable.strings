@@ -33,7 +33,24 @@
 "Play a note as the pointer crosses each icon" = "Play a note as the pointer crosses each icon";
 "Open from anywhere" = "Open from anywhere";
 "Cloche %@" = "Cloche %@";
-"Updates" = "Updates";
+"Check for Updates…" = "Check for Updates…";
+"Update to %@…" = "Update to %@…";
+"Relaunch to Install %@…" = "Relaunch to Install %@…";
+"Automatically check for updates" = "Automatically check for updates";
+"Download and install on quit" = "Download and install on quit";
+"Download updates in the background and install them when you quit Cloche." = "Download updates in the background and install them when you quit Cloche.";
+"Cloche %@ is up to date." = "Cloche %@ is up to date.";
+"Couldn’t check for updates" = "Couldn’t check for updates";
+"Cloche couldn’t start the updater." = "Cloche couldn’t start the updater.";
+"Cloche %@ is available" = "Cloche %@ is available";
+"Cloche %@ is ready to install" = "Cloche %@ is ready to install";
+"You have Cloche %@." = "You have Cloche %@.";
+"You have Cloche %@. The update will install when you quit." = "You have Cloche %@. The update will install when you quit.";
+"View Release" = "View Release";
+"Install and Relaunch" = "Install and Relaunch";
+"Relaunch Now" = "Relaunch Now";
+"Install on Quit" = "Install on Quit";
+"Later" = "Later";
 "Contact" = "Contact";
 "Remove Cloche…" = "Remove Cloche…";
 

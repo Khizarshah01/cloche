@@ -6,6 +6,10 @@ Your whole menu bar, under glass. Cloche tucks every menu bar icon under one sma
 
 **[Download Cloche](https://github.com/Khizarshah01/cloche/releases/latest)**. Free, and checked by Apple. Needs a Mac with an Apple chip (M1 or newer) and macOS 27 or later.
 
+To update, choose **Check for Updates…** in Settings or right-click the dome. Read what changed, then choose **Install and Relaunch** or **Later**. If your copy still opens GitHub, install the first release with in-app updates by hand.
+
+Turn on **Automatically check for updates** to see new versions in Settings and the dome's menu. With **Download and install on quit** enabled, Cloche downloads updates in the background. You can relaunch to install right away or keep working until you quit. Both options are off by default.
+
 | Pane | Deck |
 |---|---|
 | <img src="docs/pane.png" alt="Pane: icons, memory, CPU, storage and network on one sheet of glass"> | <img src="docs/deck.png" alt="Deck: a stack of coloured cards, with the icons card in front"> |
@@ -15,7 +19,7 @@ Your whole menu bar, under glass. Cloche tucks every menu bar icon under one sma
 - **Accessibility:** to read your other apps' menu bar icons and open their menus.
 - **One folder:** macOS keeps its menu bar switches there. Cloche turns off "Allow in the Menu Bar" for the icons it hides, writes down each one, and turns them back on when you quit or remove it.
 - **One more file, only if you choose "Hide access alert":** to hide macOS's alert about apps that can control your Mac.
-- **Internet:** no accounts and no tracking. While it is open, Cloche loads a small Apple page to see whether you are online. The speed test runs only when you press it.
+- **Internet:** no accounts and no tracking. While it is open, Cloche loads a small Apple page to see whether you are online. The speed test runs only when you press it. Cloche checks GitHub for updates when you ask, or about once a day if you turn on automatic checks in Settings.
 
 The format of those switches isn't documented by Apple, so a macOS update could break hiding. Found a problem? [Open an issue](https://github.com/Khizarshah01/cloche/issues).
 
@@ -36,17 +40,28 @@ Drag a file, press ⌥, and your tools open at the pointer: convert, compress, c
 You need Xcode.
 
 ```sh
-./build.sh      # makes build/Cloche.app
-./test.sh       # clicks through both styles in a test copy; changes nothing on your Mac
-./release.sh    # makes the disk image for other Macs
+./build.sh              # makes build/Cloche.app
+./test.sh               # clicks through both styles in a test copy; changes nothing on your Mac
+./Tests/updates.sh      # tests manual updates, relaunch and installation on quit in temporary copies
+./release.sh notes.txt  # makes the disk image and signed update feed
 ```
 
 Commits start with `feat:`, `fix:`, `test:`, `docs:`, `build:` or `chore:`.
 
+### Publishing an update
+
+Release builds use [Sparkle](https://sparkle-project.org/documentation/) and the same full DMG you download by hand.
+
+1. Once, run `./Tools/sparkle.sh` and `build/sparkle/bin/generate_keys --account com.khizar.cloche`. Back up the private key in Keychain securely. Keep it out of the repository. The build puts only the public key in the app.
+2. Raise both `CFBundleShortVersionString` and `CFBundleVersion` in `Resources/Info.plist`. Sparkle compares the build number. Keep the bundle ID and Developer ID signing team the same across releases.
+3. Put the release notes in a plain UTF-8 text file and run `./release.sh notes.txt` with the notary profile described in the script. It signs the update after Apple checks the disk image. Without that check, no feed is made.
+4. Attach `dist/Cloche-<version>.dmg` and `dist/appcast.xml` to the same draft GitHub release tagged `v<version>`, then publish it as latest. Leave the files and their names unchanged.
+
+Local builds can check GitHub Releases and show the notes. They leave installation to you. The optional update test downloads Sparkle once, then uses a temporary key, a separate bundle ID and a local feed served by Python 3. For a fork, change `ClochePage`, `ClocheContact` and `SUFeedURL` in `Resources/Info.plist`.
+
 ## Notes
 
-- `./build.sh` makes `build/Cloche.app`. `./build.sh demo` makes a scripted visual test that changes nothing. `./build.sh verify` makes a self-check that hides real icons, so quit Cloche first. `./release.sh` makes the disk image for other Macs: Developer ID signature, then Apple's check if your login is saved (see the top of the script).
-- **Before a release:** raise the version in `Resources/Info.plist`. The "Updates" and "Contact" links in settings are there too (`ClochePage`, `ClocheContact`).
+- `./build.sh` makes `build/Cloche.app`. `./build.sh demo` makes a scripted visual test that changes nothing. `./build.sh verify` makes a self-check that hides real icons, so quit Cloche first.
 - **Removing:** "Remove Cloche…" in settings puts every icon back, forgets the settings and moves Cloche to the Trash. Dragging Cloche to the Trash or deleting it while it runs puts the icons back too (`Leave.swift`).
 - **Hiding:** Cloche turns off an app's own "Allow in the Menu Bar" switch (System Settings › Menu Bar). It writes down each switch before touching it (`ledger`) and turns those back on when it quits. After a crash, open Cloche again and quit it.
 - **Opening:** a hidden app's menu is read through Accessibility and shown under its picture. If there is no readable menu, Cloche presses the hidden icon, and as a last resort shows it for a moment.

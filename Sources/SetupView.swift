@@ -8,6 +8,10 @@ struct SetupView: View {
     @State private var dealt = false
     @AppStorage("sound") private var sound = false
     @AppStorage(Deck.livelyKey) private var lively = true
+    #if SPARKLE
+    // Sparkle remembers this choice even while checks are disabled.
+    @AppStorage("SUAutomaticallyUpdate") private var installOnQuit = false
+    #endif
     /// The choice made during setup. It counts once setup is finished.
     @State private var wantsLogin = true
     @State private var login = SMAppService.mainApp.status == .enabled
@@ -132,21 +136,41 @@ struct SetupView: View {
             }
             .frame(height: min(157, max(60, CGFloat(cloche.apps.count) * 39)))
             Divider()
-            Toggle(L("Open at login"), isOn: $login)
-                .onChange(of: login) { _, on in
-                    if on != (SMAppService.mainApp.status == .enabled) { setLogin(on) }
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle(L("Open at login"), isOn: $login)
+                    .onChange(of: login) { _, on in
+                        if on != (SMAppService.mainApp.status == .enabled) { setLogin(on) }
+                    }
+                Toggle(L("Animate opening and closing"), isOn: $lively)
+                Toggle(L("Play a note as the pointer crosses each icon"), isOn: $sound)
+                HStack {
+                    Text(L("Open from anywhere")).foregroundStyle(.primary)
+                    Spacer()
+                    Text("⌃ ⌥ M").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
                 }
-            Toggle(L("Animate opening and closing"), isOn: $lively)
-            Toggle(L("Play a note as the pointer crosses each icon"), isOn: $sound)
-            HStack {
-                Text(L("Open from anywhere")).foregroundStyle(.primary)
-                Spacer()
-                Text("⌃ ⌥ M").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
             }
             Divider()
+            #if SPARKLE
+            let updates = cloche.updates
+            HStack {
+                if let error = updates.startupError {
+                    Label(L("Cloche couldn’t start the updater."), systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.secondary).help(error)
+                    Spacer()
+                    if let page = Info.page { Link(L("View Release"), destination: page) }
+                } else {
+                    Toggle(L("Automatically check for updates"), isOn: Binding(get: { updates.automatic }, set: updates.setAutomatic))
+                    Spacer()
+                    Toggle(L("Download and install on quit"), isOn: Binding(get: { installOnQuit }, set: updates.setInstallOnQuit))
+                        .disabled(!updates.automatic)
+                        .help(L("Download updates in the background and install them when you quit Cloche."))
+                }
+            }
+            #endif
             HStack(spacing: 14) {
                 Text(L("Cloche %@", Info.version)).foregroundStyle(.secondary)
-                if let u = Info.page { Link(L("Updates"), destination: u) }
+                Button(cloche.updates.title, action: cloche.updates.check)
+                    .buttonStyle(.link).disabled(!cloche.updates.canCheck)
                 if let u = Info.contact { Link(L("Contact"), destination: u) }
                 Spacer()
                 Button(L("Remove Cloche…")) { cloche.askToRemove() }.controlSize(.small)
