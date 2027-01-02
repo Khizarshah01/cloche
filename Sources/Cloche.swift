@@ -643,7 +643,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
     /// Shows the settings as they look once Cloche is set up.
     private var posing: Bool { get { Self.pose } set { Self.pose = newValue } }
     private static var pose = false
-    func demoReady(_ s: Style) { posing = true; defer { recentre() }; trusted = true; folder = true; style = s; apps = previewBeads().prefix(6).map { AppRow(id: $0.id, name: $0.name, icon: $0.icon) } }
+    func demoReady(_ s: Style) { posing = true; defer { recentre() }; trusted = true; folder = true; style = s; apps = previewBeads().prefix(6).enumerated().map { AppRow(id: $1.id, name: $1.name, icon: $1.icon, open: $0 != 1) } }
     #endif
 }
 

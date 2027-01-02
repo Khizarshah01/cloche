@@ -7,6 +7,7 @@ struct SetupView: View {
     @State private var glass: Deck
     @State private var dealt = false
     @AppStorage("sound") private var sound = false
+    @AppStorage(Deck.livelyKey) private var lively = true
     /// The choice made during setup. It counts once setup is finished.
     @State private var wantsLogin = true
     @State private var login = SMAppService.mainApp.status == .enabled
@@ -135,6 +136,7 @@ struct SetupView: View {
                 .onChange(of: login) { _, on in
                     if on != (SMAppService.mainApp.status == .enabled) { setLogin(on) }
                 }
+            Toggle("Animate opening and closing", isOn: $lively)
             Toggle("Play a note as the pointer crosses each icon", isOn: $sound)
             HStack {
                 Text("Open from anywhere").foregroundStyle(.primary)

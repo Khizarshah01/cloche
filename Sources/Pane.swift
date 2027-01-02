@@ -89,6 +89,8 @@ final class Pane {
         for t in tiles { let p = PaneMap.place(t.suit, focus: focus, rows: rows); t.frame = p.0; t.v = (0, 0, 0, 0); t.wind = 0; forms(t, p.1, 1) }
     }
     func close() { isOpen = false; clock = 0; pointer = nil }
+    /// Open at once, without pouring out.
+    func arrive() { step(0, calm: true); clock = 10 }
     /// As it looks lying still, for the picture in settings.
     func pose() { home = .zero; sheet = full; content = 1; for t in tiles { let p = PaneMap.place(t.suit, focus: nil, rows: rows); t.frame = p.0; t.wind = 1; forms(t, p.1, 1) } }
 

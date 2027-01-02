@@ -50,6 +50,7 @@ import SwiftUI
                 let f = w.frame; region = CGRect(x: f.minX, y: main - f.maxY, width: f.width, height: f.height); await shot(part); exit(0)
             }
             if part.hasPrefix("pane") || part == "deck" { cloche.demoStyle(part == "deck" ? .deck : .pane); if let p = CommandLine.arguments.last, let i = NSImage(contentsOfFile: p) { let v = NSImageView(frame: bg.contentView!.bounds); v.image = i; v.imageScaling = .scaleAxesIndependently; bg.contentView = v } } else { cloche.demoStyle(.deck) }
+            if part == "still" { await wait(0.8); await stillTest(cloche, x, s); exit(0) }
             await wait(2.4)
             if part == "motion" { DeckPanel.pace = 0.07 }
             let panel = cloche.demo(at: x, screen: s), deck = panel.deck
@@ -217,6 +218,33 @@ import SwiftUI
         for i in 0..<14 { p.focus = [nil, .cpu, .access, .memory][i % 4]; await wait(0.03) }; await wait(1.3); ok("fast switching settles", p.tiles.allSatisfy { $0.frame == PaneMap.place($0.suit, focus: p.focus, rows: p.rows).0 })
         mouse(.leftMouseDown, CGPoint(x: 8, y: deck.top + 300)); ok("click beside it closes", !deck.isOpen); await wait(0.8); ok("window is gone", !panel.isVisible)
         print(bad == 0 ? "ALL PANE MOVES PASSED" : "\(bad) FAILED")
+    }
+    /// With the opening animation off, both styles are in place on their first frame and gone right after closing.
+    static func stillTest(_ cloche: Cloche, _ x: CGFloat, _ screen: NSScreen) async {
+        var bad = 0
+        func ok(_ n: String, _ c: Bool) { if !c { bad += 1 }; print(c ? "pass" : "FAIL", n) }
+        defer { UserDefaults.standard.removeObject(forKey: Deck.livelyKey) }
+        for style in Style.allCases {
+            for lively in [false, true] {
+                UserDefaults.standard.set(lively, forKey: Deck.livelyKey); cloche.demoStyle(style)
+                let panel = cloche.demo(at: x, screen: screen), d = panel.deck
+                let there = style == .pane ? d.pane.sheet == d.pane.full && d.pane.content == 1 && d.pane.tiles.allSatisfy { $0.wind == 1 }
+                    : d.appear == 1 && d[d.front].pos == d.rest && d[d.front].scale == 1 && d[d.front].reveal == 1
+                let icons = !d.tray.beads.isEmpty && d.tray.beads.allSatisfy { $0.pos == $0.target && $0.scale == 1 }
+                ok("\(style.rawValue) \(lively ? "still animates by default" : "opens at once")", lively ? !there && !icons : there && icons)
+                if !lively {
+                    await wait(0.3)
+                    ok("\(style.rawValue) stays put", style == .pane ? d.pane.sheet == d.pane.full : abs(d[d.front].pos.x - d.rest.x) + abs(d[d.front].pos.y - d.rest.y) < 0.5 && d[d.front].reveal == 1)
+                    d.show(.memory); d.pane.focus = .memory; await wait(0.05)
+                    ok("\(style.rawValue) still moves when used", style == .pane ? d.pane[.memory].frame != PaneMap.place(.memory, focus: .memory, rows: d.pane.rows).0 : d[.icons].pos != d.rest)
+                    d.pane.focus = nil
+                }
+                panel.dismiss(); await wait(0.12)
+                ok("\(style.rawValue) \(lively ? "animates closing" : "is gone at once")", panel.isVisible == lively)
+                await wait(0.8)
+            }
+        }
+        print(bad == 0 ? "STILL PASSED" : "\(bad) FAILED")
     }
     /// Every icon Cloche hides can be brought back on its own, also while its app is closed.
     static func settingsTest(_ cloche: Cloche) {

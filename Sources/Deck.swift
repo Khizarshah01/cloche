@@ -87,9 +87,18 @@ final class Deck {
             pane.open(from: origin, home: CGPoint(x: x - PaneMap.width / 2, y: top + 8), on: suit)
         }
         gauges.settle(vitals); tray.open()
+        if !Self.lively { arrive() }
+    }
+    /// The switch in settings. Off: it is simply there, and simply gone. What happens in between still moves.
+    static let livelyKey = "animateOpening"
+    static var lively: Bool { UserDefaults.standard.object(forKey: livelyKey) as? Bool ?? true }
+    private func arrive() {
+        clock = 10
+        if style == .pane { pane.arrive() } else { still() }
+        tray.arrive()
     }
     func close() { isOpen = false; clock = 0; riffle = []; grab = nil; pressed = nil; cursor = nil; hoverTab = nil; tray.close(); pane.close(); cards.forEach { $0.pointer = nil } }
-    var gathered: Bool { !isOpen && (clock > 0.4 || calm) }
+    var gathered: Bool { !isOpen && (clock > 0.4 || calm || !Self.lively) }
 
     // MARK: Moves
 
@@ -329,6 +338,8 @@ final class Tray {
         for i in beads.indices { beads[i].pos = CGPoint(x: beads[i].target.x, y: beads[i].target.y - 60); beads[i].vel = .zero; beads[i].scale = 0; beads[i].scaleVel = 0 }
     }
     func close() { isOpen = false; focus = nil; held = nil; pressed = nil }
+    /// Every icon in its place at once.
+    func arrive() { clock = 10; for i in beads.indices { beads[i].pos = beads[i].target; beads[i].scale = 1 } }
 
     // MARK: Layout
 
