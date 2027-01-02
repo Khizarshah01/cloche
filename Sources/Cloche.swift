@@ -31,6 +31,8 @@ final class Cloche: NSObject, NSApplicationDelegate {
     @ObservationIgnored private var owners: [String: String] = [:]     // which app's switch covers an icon
     private var checking: DispatchWorkItem?
     private var nudges: [String: Int] = [:]
+    /// Apps whose icon ignores a press even when it is in the bar: it waits for a real mouse.
+    private var deaf = Set<String>()
 
     // MARK: Life
 
@@ -43,7 +45,8 @@ final class Cloche: NSObject, NSApplicationDelegate {
         icon = BarIcon()
         icon.item.button?.target = self
         icon.item.button?.action = #selector(iconPressed)
-        icon.item.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
+        // The right button acts on release: a menu opened while it is down makes the icon miss the next right-click.
+        icon.item.button?.sendAction(on: [.leftMouseDown, .rightMouseUp])
 
         panel = DeckPanel(vitals: vitals, access: access)
         panel.onPick = { [weak self] in self?.pick($0, secondary: $1) }
@@ -318,7 +321,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
     // MARK: Opening
 
     @objc private func iconPressed() {
-        if NSApp.currentEvent?.type == .rightMouseDown || NSApp.currentEvent?.modifierFlags.contains(.control) == true { return showMenu() }
+        if NSApp.currentEvent?.type == .rightMouseUp || NSApp.currentEvent?.modifierFlags.contains(.control) == true { return showMenu() }
         // The click that closed the deck is the same click that lands here.
         if Date().timeIntervalSince(panel.closedAt) < 0.3 { return }
         toggle(byMouse: true)
@@ -444,24 +447,17 @@ final class Cloche: NSObject, NSApplicationDelegate {
     private func pick(_ bead: Bead, secondary: Bool) {
         guard let x = extras[bead.id] else { return }
         if secondary { return options(for: bead, x) }
-        Extras.queue.async { [weak self] in
-            let lines = Extras.menu(of: x)
-            DispatchQueue.main.async {
-                guard let self else { return }
-                if let lines { self.show(lines, under: bead.id) } else { self.openInPlace(x, name: bead.name) }
-            }
-        }
+        openInPlace(x)
     }
 
-    private func show(_ lines: [MenuLine], under id: String) {
+    /// The last resort: the menu's words, copied into a plain menu under Cloche's own icon.
+    private func show(_ lines: [MenuLine]) {
+        guard let b = icon.item.button else { return }
         let menu = NSMenu(); menu.autoenablesItems = false
         fill(menu, lines)
         chosen = nil
-        popUp(menu, under: id)
-        if let c = chosen {
-            panel.dismiss()
-            Extras.queue.async { _ = Extras.press(c.element) }
-        }
+        popUp(menu, at: (b, NSPoint(x: 0, y: b.bounds.maxY + 6)))
+        if let c = chosen { Extras.queue.async { _ = Extras.press(c.element) } }
     }
     private func popUp(_ menu: NSMenu, under id: String) { popUp(menu, at: panel.menuPoint(for: id)) }
     private func popUp(_ menu: NSMenu, at place: (NSView, CGPoint)) {
@@ -490,13 +486,17 @@ final class Cloche: NSObject, NSApplicationDelegate {
     }
     @objc private func choose(_ i: LineItem) { chosen = i.line }
 
-    /// No readable menu: a popover or a window. Press the hidden icon; if it stays quiet, show it for a moment and press again.
-    private func openInPlace(_ x: Extra, name: String) {
+    /// Opens the app's own menu, popover or window, drawn by the app itself. Press the hidden icon; if it stays quiet,
+    /// show it for a moment and press again.
+    private func openInPlace(_ x: Extra) {
         panel.dismiss()
         let main = NSScreen.screens.first?.frame.maxY ?? 0
         let bars = NSScreen.screens.map { CGRect(x: $0.frame.minX, y: main - $0.frame.maxY, width: $0.frame.width, height: 40) }
+        let dome = icon.item.button?.window?.frame.midX ?? 0
+        let hopeless = deaf.contains(x.bundleID)
         Extras.queue.async { [weak self] in
-            if Extras.pressAndWatch(x) != nil { return }
+            if let ids = Extras.pressAndWatch(x) { return Extras.tuck(ids, of: x.pid, under: dome, within: bars) }
+            if hopeless { return DispatchQueue.main.async { self?.openApp(x) } }
             let lent = DispatchQueue.main.sync { () -> Bool in
                 guard let self else { return false }
                 self.lending = true
@@ -505,16 +505,23 @@ final class Cloche: NSObject, NSApplicationDelegate {
             var opened = false
             if lent, Extras.waitUntilDrawn(x, bars: bars), let ids = Extras.pressAndWatch(x) {
                 opened = true
+                Extras.tuck(ids, of: x.pid, under: dome, within: bars)
                 Extras.waitUntilClosed(ids, pid: x.pid)
             }
+            let copy = opened ? nil : Extras.menu(of: x)
             DispatchQueue.main.async {
                 guard let self else { return }
                 if lent { _ = self.switches.lend(x.bundleID, false) }
                 self.lending = false
-                if !opened { NSRunningApplication(processIdentifier: x.pid)?.activate() }
+                if let copy { self.show(copy) } else if !opened { self.deaf.insert(x.bundleID); self.openApp(x) }
                 self.sync()
             }
         }
+    }
+
+    /// Like a click in the Dock: brings the app forward and lets it reopen its window.
+    private func openApp(_ x: Extra) {
+        if let u = NSRunningApplication(processIdentifier: x.pid)?.bundleURL { NSWorkspace.shared.openApplication(at: u, configuration: .init()) }
     }
 
     private func options(for bead: Bead, _ x: Extra) {
@@ -522,8 +529,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
         menu.addItem(Act(L("Keep in Menu Bar")) { [weak self] in self?.keep(x.bundleID, true) })
         menu.addItem(.separator())
         menu.addItem(Act(L("Open %@", bead.name)) { [weak self] in
-            self?.panel.dismiss()
-            if let u = NSRunningApplication(processIdentifier: x.pid)?.bundleURL { NSWorkspace.shared.openApplication(at: u, configuration: .init()) }
+            self?.panel.dismiss(); self?.openApp(x)
         })
         menu.addItem(Act(L("Quit %@", bead.name)) { NSRunningApplication(processIdentifier: x.pid)?.terminate() })
         chosen = nil
@@ -548,8 +554,10 @@ final class Cloche: NSObject, NSApplicationDelegate {
         menu.addItem(Act(ready ? L("Settings…") : L("Finish Setup…")) { [weak self] in self?.showWindow() })
         menu.addItem(.separator())
         menu.addItem(Act(L("Quit Cloche")) { NSApp.terminate(nil) })
-        guard let b = icon.item.button else { return }
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: b.bounds.maxY + 6), in: b)
+        // As the icon's own menu, macOS lets go of the icon when it closes. Popped up by hand, the icon stayed lit and missed the next click.
+        icon.item.menu = menu
+        icon.item.button?.performClick(nil)
+        icon.item.menu = nil
     }
 
     /// Setup and settings differ in height; without this the taller one runs off a laptop's screen.
@@ -644,7 +652,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
             let real = CommandLine.arguments.contains("real")
             if real { lending = true; _ = switches.lend(x.bundleID, true); try? await Task.sleep(for: .seconds(2))
                 Extras.queue.async { let e = Extras.elements(x.pid); if e.indices.contains(x.index) { _ = Extras.press(e[x.index]) } }
-            } else { openInPlace(x, name: x.bundleID) }
+            } else { openInPlace(x) }
             var new: [CGWindowID: String] = [:]
             while Date().timeIntervalSince(t) < 7 { try? await Task.sleep(for: .milliseconds(150)); new = look().filter { before[$0.key] == nil }; if !new.isEmpty { break } }
             let after = Date().timeIntervalSince(t), borrowed = lending

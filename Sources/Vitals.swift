@@ -293,7 +293,8 @@ private final class Reader: @unchecked Sendable {
     /// Who is on the network. macOS's `nettop` counts bytes per process; two readings give a rate.
     private func talkers(_ now: Double) -> [Vitals.Hog] {
         let p = Process(), out = Pipe()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/nettop"); p.arguments = ["-P", "-L", "1", "-x", "-J", "bytes_in,bytes_out"]
+        // Without -n it looks up the name of every address first, which can hang for seconds and hold up every other reading.
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/nettop"); p.arguments = ["-P", "-L", "1", "-x", "-n", "-J", "bytes_in,bytes_out"]
         p.standardOutput = out; p.standardError = FileHandle.nullDevice
         guard (try? p.run()) != nil else { return [] }
         let text = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
