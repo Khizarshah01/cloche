@@ -19,10 +19,9 @@ final class Updates: NSObject {
     #if SPARKLE
     @ObservationIgnored private var updater: SPUUpdater?
     @ObservationIgnored private var observation: NSKeyValueObservation?
+    private(set) var startupError: String?
     private(set) var canCheck = false
-    var automatic = false {
-        didSet { updater?.automaticallyChecksForUpdates = automatic }
-    }
+    private(set) var automatic = false
 
     func start() {
         let driver = UpdateDriver(hostBundle: .main, delegate: self)
@@ -35,8 +34,15 @@ final class Updates: NSObject {
                 MainActor.assumeIsolated { self?.canCheck = updater.canCheckForUpdates }
             }
         } catch {
-            NSAlert(error: error).runModal()
+            // Keep setup usable even if this build can't start Sparkle.
+            startupError = error.localizedDescription
         }
+    }
+
+    func setAutomatic(_ enabled: Bool) {
+        guard let updater else { return }
+        updater.automaticallyChecksForUpdates = enabled
+        automatic = updater.automaticallyChecksForUpdates
     }
 
     func setInstallOnQuit(_ enabled: Bool) {
@@ -58,7 +64,6 @@ final class Updates: NSObject {
     func check() {
         guard canCheck, let page = Info.page else { return }
         canCheck = false
-        NSApp.activate()
         Task {
             defer { canCheck = true }
             do {
@@ -75,17 +80,26 @@ final class Updates: NSObject {
                 } else {
                     let alert = NSAlert()
                     alert.messageText = L("Cloche %@ is up to date.", Info.version)
-                    alert.runModal()
+                    Self.present(alert)
                 }
             } catch {
                 let alert = NSAlert()
                 alert.messageText = L("Couldn’t check for updates")
                 alert.informativeText = error.localizedDescription
-                alert.runModal()
+                Self.present(alert)
             }
         }
     }
     #endif
+
+    @discardableResult
+    private static func present(_ alert: NSAlert) -> NSApplication.ModalResponse {
+        // The user may have switched apps or Spaces while the check was in flight.
+        alert.window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        alert.window.level = .modalPanel
+        NSApp.activate()
+        return alert.runModal()
+    }
 
     fileprivate static func offer(_ version: String, notes: String, action: String, onQuit: Bool = false) -> Bool {
         let alert = NSAlert()
@@ -106,8 +120,7 @@ final class Updates: NSObject {
         }
         alert.addButton(withTitle: action)
         alert.addButton(withTitle: onQuit ? L("Install on Quit") : L("Later")).keyEquivalent = "\u{1b}"
-        NSApp.activate()
-        return alert.runModal() == .alertFirstButtonReturn
+        return present(alert) == .alertFirstButtonReturn
     }
 }
 
@@ -127,7 +140,10 @@ extension Updates: SPUStandardUserDriverDelegate, SPUUpdaterDelegate {
         notice = state.stage == .installing ? .ready(item.displayVersionString) : .available(item.displayVersionString)
     }
 
-    func updater(_ updater: SPUUpdater, didAbortWithError error: Error) { notice = nil }
+    // A failed check says nothing about the last known version or a pending install.
+    func updaterDidNotFindUpdate(_ updater: SPUUpdater, error: Error) {
+        if case .available = notice { notice = nil }
+    }
 }
 
 /// Keep Sparkle's progress, cancellation, error and recovery UI. For our signed,

@@ -41,6 +41,7 @@
 "Download updates in the background and install them when you quit Cloche." = "Download updates in the background and install them when you quit Cloche.";
 "Cloche %@ is up to date." = "Cloche %@ is up to date.";
 "Couldn’t check for updates" = "Couldn’t check for updates";
+"Cloche couldn’t start the updater." = "Cloche couldn’t start the updater.";
 "Cloche %@ is available" = "Cloche %@ is available";
 "Cloche %@ is ready to install" = "Cloche %@ is ready to install";
 "You have Cloche %@." = "You have Cloche %@.";

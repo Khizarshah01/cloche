@@ -41,6 +41,7 @@
 "Download updates in the background and install them when you quit Cloche." = "在后台下载更新，并在退出 Cloche 时安装。";
 "Cloche %@ is up to date." = "Cloche %@ 已是最新版本。";
 "Couldn’t check for updates" = "无法检查更新";
+"Cloche couldn’t start the updater." = "Cloche 无法启动更新器。";
 "Cloche %@ is available" = "Cloche %@ 已发布";
 "Cloche %@ is ready to install" = "Cloche %@ 已准备好安装";
 "You have Cloche %@." = "当前版本为 Cloche %@。";

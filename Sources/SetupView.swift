@@ -151,13 +151,20 @@ struct SetupView: View {
             }
             Divider()
             #if SPARKLE
-            @Bindable var updates = cloche.updates
+            let updates = cloche.updates
             HStack {
-                Toggle(L("Automatically check for updates"), isOn: $updates.automatic)
-                Spacer()
-                Toggle(L("Download and install on quit"), isOn: Binding(get: { installOnQuit }, set: updates.setInstallOnQuit))
-                    .disabled(!updates.automatic)
-                    .help(L("Download updates in the background and install them when you quit Cloche."))
+                if let error = updates.startupError {
+                    Label(L("Cloche couldn’t start the updater."), systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.secondary).help(error)
+                    Spacer()
+                    if let page = Info.page { Link(L("View Release"), destination: page) }
+                } else {
+                    Toggle(L("Automatically check for updates"), isOn: Binding(get: { updates.automatic }, set: updates.setAutomatic))
+                    Spacer()
+                    Toggle(L("Download and install on quit"), isOn: Binding(get: { installOnQuit }, set: updates.setInstallOnQuit))
+                        .disabled(!updates.automatic)
+                        .help(L("Download updates in the background and install them when you quit Cloche."))
+                }
             }
             #endif
             HStack(spacing: 14) {

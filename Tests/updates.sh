@@ -19,8 +19,16 @@ cp Tests/UpdateTest.swift $ROOM/Sources/main.swift
 cp build/Sparkle-*.tar.xz $ROOM/build/
 cd $ROOM
 python3 -I -c '
-import http.server as http, functools
-handler = functools.partial(http.SimpleHTTPRequestHandler, directory="feed")
+import http.server as http, functools, os
+class Feed(http.SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if os.path.exists("retry/offline"):
+            self.send_error(503)
+            return
+        if os.path.exists("retry/current"):
+            self.path = "/current.xml"
+        super().do_GET()
+handler = functools.partial(Feed, directory="feed")
 server = http.HTTPServer(("127.0.0.1", 0), handler)
 with open("port", "w") as f: print(server.server_port, file=f)
 server.serve_forever()' &
@@ -49,19 +57,29 @@ echo "Test release notes" > feed/Cloche-2.0.txt
 # Keep Sparkle's extracted app cache with the throwaway build.
 CFFIXED_USER_HOME="$ROOM" build/sparkle/bin/generate_appcast --ed-key-file test.key --embed-release-notes --maximum-deltas 0 --download-url-prefix "$URL/" feed
 build/sparkle/bin/sign_update --ed-key-file test.key --verify feed/appcast.xml
-for mode in manual staged quit; do
+# A second, signed feed with only the installed version.
+mkdir current
+ditto -c -k --keepParent build/Cloche.app current/Cloche-1.0.zip
+CFFIXED_USER_HOME="$ROOM" build/sparkle/bin/generate_appcast --ed-key-file test.key --maximum-deltas 0 --download-url-prefix "$URL/" current
+cp current/appcast.xml feed/current.xml
+for mode in invalid manual staged quit retry; do
+  defaults delete "$ID" 2>/dev/null || true
   mkdir "$mode"
   ditto build/Cloche.app "$mode/Cloche.app"
+  if [[ $mode == invalid ]]; then
+    plutil -remove SUPublicEDKey "$mode/Cloche.app/Contents/Info.plist"
+    codesign --force --sign - "$mode/Cloche.app"
+  fi
   "$mode/Cloche.app/Contents/MacOS/Cloche" "$mode"
-  if [[ $mode == quit ]]; then
-    for i in {1..100}; do
-      [[ $(plutil -extract CFBundleVersion raw "$mode/Cloche.app/Contents/Info.plist") == 2 ]] && break
-      sleep 0.1
-    done
-    [[ $(plutil -extract CFBundleVersion raw "$mode/Cloche.app/Contents/Info.plist") == 2 && ! -f $mode/relaunched ]] || { echo "Install on quit failed"; exit 1 }
-  else
+  if [[ $mode == manual || $mode == staged || $mode == quit ]]; then
+    # Give an unwanted relaunch the same time to show up as an expected one.
     for i in {1..100}; do [[ -f $mode/relaunched ]] && break; sleep 0.1; done
-    [[ -f $mode/relaunched ]] || { echo "Update did not relaunch"; exit 1 }
+    [[ $(plutil -extract CFBundleVersion raw "$mode/Cloche.app/Contents/Info.plist") == 2 ]] || { echo "Update was not installed"; exit 1 }
+    if [[ $mode == quit ]]; then
+      [[ ! -f $mode/relaunched ]] || { echo "Unexpected relaunch after quit"; exit 1 }
+    else
+      [[ -f $mode/relaunched && $(cat "$mode/relaunched") == ok ]] || { echo "Relaunch or preference check failed"; exit 1 }
+    fi
   fi
   codesign --verify --deep --strict "$mode/Cloche.app"
   echo "UPDATE ($mode) PASSED"
