@@ -145,6 +145,7 @@ final class SwitchList {
         panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.canCreateDirectories = false
         panel.message = L("This folder is already the right one. Just click Allow.")
         panel.prompt = L("Allow")
+        panel.collectionBehavior.insert([.moveToActiveSpace, .fullScreenAuxiliary])
         NSApp.activate()
         panel.begin { [self] reply in
             guard reply == .OK, let url = panel.url, url.standardizedFileURL.path == Self.folder.standardizedFileURL.path else { return done(false) }
@@ -152,6 +153,7 @@ final class SwitchList {
             if url.startAccessingSecurityScopedResource() { scoped = url }
             done(read() != nil)
         }
+        panel.orderFrontRegardless()
     }
 
     private func save(_ url: URL) {
