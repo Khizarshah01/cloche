@@ -74,9 +74,37 @@ enum Extras {
         return out
     }
 
-    /// Processes macOS is giving a place in the bar right now.
-    static func drawn() -> Set<pid_t> {
-        guard let agent = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.MenuBarAgent").first?.processIdentifier else { return [] }
+    /// The process that draws everyone's icons: macOS 27 has one just for that, macOS 26 leaves it to Control Center.
+    static var artist: (name: String, pid: pid_t, alone: Bool)? {
+        for (id, name, alone) in [("com.apple.MenuBarAgent", "MenuBarAgent", true), ("com.apple.controlcenter", "ControlCenter", false)] {
+            if let a = NSRunningApplication.runningApplications(withBundleIdentifier: id).first { return (name, a.processIdentifier, alone) }
+        }
+        return nil
+    }
+
+    /// Which of these apps macOS is giving a place in the bar right now.
+    static func drawn(among list: [Extra]) -> Set<pid_t> {
+        guard let artist else { return [] }
+        return artist.alone ? drawn(by: artist.pid) : matched(list, by: artist.pid)
+    }
+
+    /// macOS 26: each icon on show is a small window of Control Center's, lying right over the place the app reports.
+    /// A hidden icon still reports a place, but a little too high, and no window lies there.
+    private static func matched(_ list: [Extra], by agent: pid_t) -> Set<pid_t> {
+        let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        let slots = all.compactMap { w -> CGRect? in
+            guard w[kCGWindowOwnerPID as String] as? pid_t == agent, w[kCGWindowLayer as String] as? Int == Int(CGWindowLevelForKey(.statusWindow)),
+                  let d = w[kCGWindowBounds as String] as? NSDictionary else { return nil }
+            return CGRect(dictionaryRepresentation: d)
+        }
+        return Set(Set(list.map(\.pid)).filter { pid in
+            elements(pid).compactMap(frame).contains { f in
+                f.width > 4 && slots.contains { abs($0.midX - f.midX) < 3 && abs($0.midY - f.midY) < 3 && abs($0.width - f.width) < 24 }
+            }
+        })
+    }
+
+    private static func drawn(by agent: pid_t) -> Set<pid_t> {
         let root = AXUIElementCreateApplication(agent)
         AXUIElementSetMessagingTimeout(root, 0.25)
         var out = Set<pid_t>()

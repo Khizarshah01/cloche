@@ -209,13 +209,14 @@ final class Cloche: NSObject, NSApplicationDelegate {
             #if DEMO
             if posing { return }
             #endif
-            var hidden = extras.values.filter { !self.isKept($0.bundleID) }
+            var all = extras.values.filter { !self.isKept($0.bundleID) }
             // With the capsule quiet, macOS puts a small icon in its place. That one is tucked away like any other.
             if access.quiet, let a = NSRunningApplication.runningApplications(withBundleIdentifier: Pill.agent).first {
-                hidden.append(Extra(bundleID: Pill.agent, pid: a.processIdentifier, index: 0, title: nil))
+                all.append(Extra(bundleID: Pill.agent, pid: a.processIdentifier, index: 0, title: nil))
             }
+            let hidden = all
             Extras.queue.async {
-                let drawn = Extras.drawn()
+                let drawn = Extras.drawn(among: hidden)
                 DispatchQueue.main.async {
                     // A scan can finish after Show All, removal or a change to the alert setting.
                     guard self.ready, !self.unfolded else { return }
@@ -540,9 +541,12 @@ final class Cloche: NSObject, NSApplicationDelegate {
                 guard let self else { return }
                 unfolded.toggle(); sync(); icon.set(level: level, gulp: unfolded ? -2 : 2)
             })
-            menu.addItem(Act(L("Refresh Menu Bar")) {
-                // macOS's menu bar process sometimes stops following its own switches; it restarts by itself.
-                let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/killall"); p.arguments = ["MenuBarAgent"]; try? p.run()
+            menu.addItem(Act(L("Refresh Menu Bar")) { [weak self] in
+                // The process that draws the icons sometimes stops following its own switches; it restarts by itself.
+                guard let artist = Extras.artist else { return }
+                let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/killall"); p.arguments = [artist.name]; try? p.run()
+                // Every icon is made anew, so look for any that came back.
+                self?.nudges = [:]; self?.check(after: 4)
             })
         }
         menu.addItem(Act(ready ? L("Settings…") : L("Finish Setup…")) { [weak self] in self?.showWindow() })
@@ -617,7 +621,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
         }
         say("beads without a scanned icon: \(found.map(\.id).filter { id in !scan.contains { "\($0.bundleID)#\($0.index)" == id } })")
         say("odd entries: \(doc?.oddities ?? [])")
-        func slots() async -> [String] { let d = await withCheckedContinuation { c in Extras.queue.async { c.resume(returning: Extras.drawn()) } }
+        func slots() async -> [String] { let d = await withCheckedContinuation { c in Extras.queue.async { c.resume(returning: Extras.drawn(among: scan)) } }
             return d.compactMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier }.sorted() }
         say("drawn: \(await slots())")
         toggle(); say("OPEN"); try? await Task.sleep(for: .seconds(3.5)); say("deck open \(panel.deck.isOpen)"); panel.dismiss()
