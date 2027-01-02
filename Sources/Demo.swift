@@ -44,6 +44,7 @@ import SwiftUI
             let x = s.frame.minX + 1150
             DeckPanel.stubborn = true
             let part = CommandLine.arguments.dropFirst().first ?? "faces"
+            if part == "settings" { settingsTest(cloche); exit(0) }
             if part == "setup" || part == "setuppane", let w = NSApp.windows.first(where: { $0.title == "Cloche" && $0.frame.width > 400 }) {
                 w.setFrameOrigin(NSPoint(x: s.frame.minX + 40, y: s.frame.minY + 200)); if part == "setup" { await wait(0.5); let f = w.frame; region = CGRect(x: f.minX, y: main - f.maxY, width: f.width, height: f.height); subject = w.contentView; await shot("steps") }; w.level = .floating + 1; cloche.demoReady(part == "setuppane" ? .pane : .deck); await wait(2.2); subject = w.contentView
                 let f = w.frame; region = CGRect(x: f.minX, y: main - f.maxY, width: f.width, height: f.height); await shot(part); exit(0)
@@ -216,6 +217,41 @@ import SwiftUI
         for i in 0..<14 { p.focus = [nil, .cpu, .access, .memory][i % 4]; await wait(0.03) }; await wait(1.3); ok("fast switching settles", p.tiles.allSatisfy { $0.frame == PaneMap.place($0.suit, focus: p.focus, rows: p.rows).0 })
         mouse(.leftMouseDown, CGPoint(x: 8, y: deck.top + 300)); ok("click beside it closes", !deck.isOpen); await wait(0.8); ok("window is gone", !panel.isVisible)
         print(bad == 0 ? "ALL PANE MOVES PASSED" : "\(bad) FAILED")
+    }
+    /// Every icon Cloche hides can be brought back on its own, also while its app is closed.
+    static func settingsTest(_ cloche: Cloche) {
+        let domain = SwitchList.domain; var bad = 0
+        func ok(_ n: String, _ c: Bool) { if !c { bad += 1 }; print(c ? "pass" : "FAIL", n) }
+        func b(_ s: String) -> [String: Any] { ["bundle": ["_0": s]] }
+        func seed(_ list: [Any]?) {
+            let d = list.map { try! PropertyListSerialization.data(fromPropertyList: $0, format: .binary, options: 0) }
+            CFPreferencesSetValue("trackedApplications" as CFString, d as CFData?, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+            precondition(CFPreferencesSynchronize(domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost))
+        }
+        func entry(_ id: String, _ on: Bool, _ covers: [String]) -> [Any] { [b(id), ["isAllowed": on, "menuItemLocations": covers.map(b)] as [String: Any]] }
+        func on(_ id: String) -> Bool? { cloche.switches.read()?.entries.first { $0.owner == id }?.allowed }
+        let calc = URL(fileURLWithPath: "/System/Applications/Calculator.app")
+        Installed.find = { ["x.closed", "x.family", "x.off"].contains($0) ? calc : nil }
+        seed(entry("x.closed", true, ["x.closed"]) + entry("x.family", true, ["x.helper"]) + entry("x.off", false, ["x.off"]) + entry("x.deleted", true, ["x.deleted"]))
+        defer { seed(nil); for k in ["kept", "ledger", "switchAdditions"] { UserDefaults.standard.removeObject(forKey: k) } }
+        cloche.demoTook([])
+        ok("a closed app is hidden", on("x.closed") == false)
+        ok("and is in the list", cloche.apps.contains { $0.id == "x.closed" && $0.name == "Calculator" && !$0.open })
+        ok("one the user turned off is not ours to list", !cloche.apps.contains { $0.id == "x.off" } && on("x.off") == false)
+        ok("a deleted app is not listed", !cloche.apps.contains { $0.id == "x.deleted" })
+        cloche.keep("x.closed", true); cloche.demoTook([])
+        ok("turning it off brings only that icon back", on("x.closed") == true && on("x.family") == false)
+        ok("it stays in the list", cloche.apps.contains { $0.id == "x.closed" } && cloche.isKept("x.closed"))
+        cloche.keep("x.closed", false); cloche.demoTook([])
+        ok("and can be hidden again", on("x.closed") == false && !cloche.isKept("x.closed"))
+        cloche.demoTook(["x.closed"]); cloche.keep("x.closed", true); cloche.demoTook(["x.closed"])
+        ok("an open app stays in the list when it is given back", cloche.apps.contains { $0.id == "x.closed" && $0.open })
+        cloche.keep("x.closed", false)
+        cloche.keep("x.family", true); cloche.demoTook(["x.helper"])
+        ok("an app and its helper share one line", cloche.apps.filter { ["x.family", "x.helper"].contains($0.id) }.map(\.id) == ["x.helper"] && cloche.isKept("x.helper"))
+        cloche.keep("x.helper", false); cloche.demoTook(["x.helper"])
+        ok("and one switch", !cloche.isKept("x.helper") && !cloche.isKept("x.family") && on("x.family") == false)
+        print(bad == 0 ? "SETTINGS PASSED" : "\(bad) FAILED")
     }
     static func cleanupTest(_ cloche: Cloche) {
         let switches = cloche.switches, domain = SwitchList.domain

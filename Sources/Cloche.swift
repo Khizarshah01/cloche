@@ -1,7 +1,7 @@
 import SwiftUI
 import Carbon.HIToolbox
 
-struct AppRow: Identifiable { let id: String; let name: String; let icon: NSImage }
+struct AppRow: Identifiable { let id: String; let name: String; let icon: NSImage; var open = true }
 
 @Observable @MainActor
 final class Cloche: NSObject, NSApplicationDelegate {
@@ -28,6 +28,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
     var apps: [AppRow] = []
     var kept = Set(UserDefaults.standard.stringArray(forKey: "kept") ?? [])
 
+    @ObservationIgnored private var owners: [String: String] = [:]     // which app's switch covers an icon
     private var checking: DispatchWorkItem?
     private var nudges: [String: Int] = [:]
 
@@ -139,16 +140,19 @@ final class Cloche: NSObject, NSApplicationDelegate {
         #endif
         guard ready, !lending else { return }
         let doc = switches.read()
+        if let doc { owners = Dictionary(doc.entries.flatMap { e in e.covers.map { ($0, doc.owner(of: $0) ?? $0) } }, uniquingKeysWith: { a, _ in a }) }
         if unfolded { switches.restoreAll() }
         else if let doc {
             let keptOwners = Set(kept.compactMap(doc.owner(of:)))
             switches.apply(hidden: Set(doc.entries.filter { ($0.allowed || switches.ledger.contains($0.owner)) && !keptOwners.contains($0.owner) && ($0.owner != Pill.agent || access.quiet) }.map(\.owner)))
         }
+        // What the switches say after that. With the older reading, an icon just given back looks like one the user hid.
+        let now = switches.read() ?? doc
         let byPID = Dictionary(running.map { ($0.0, $0.2) }, uniquingKeysWith: { a, _ in a })
         // An app too busy to answer this time keeps the drop it had.
         let answered = Set(scan.map(\.pid))
         let quiet = extras.values.filter { !answered.contains($0.pid) && byPID[$0.pid] != nil }
-        let all = (scan + quiet).filter { !switches.isUserHidden($0.bundleID, in: doc) }
+        let all = (scan + quiet).filter { !switches.isUserHidden($0.bundleID, in: now) }
         let scanned = Set(all.map(\.pid))
         settled.formUnion(scanned)
         var unknown: [Extra] = []
@@ -164,13 +168,14 @@ final class Cloche: NSObject, NSApplicationDelegate {
             let app = byPID[x.pid], name = app?.localizedName ?? x.bundleID
             let image = app.map(Self.picture) ?? NSImage(named: NSImage.applicationIconName)!
             rows[x.bundleID] = AppRow(id: x.bundleID, name: name, icon: image)
-            guard !kept.contains(x.bundleID) else { continue }
+            guard !isKept(x.bundleID) else { continue }
             let id = "\(x.bundleID)#\(x.index)"
             guard extras[id] == nil else { continue }
             extras[id] = x
             let t = x.title.flatMap { $0 == name || $0.count > 30 ? nil : $0 }
             beads.append(Bead(id: id, name: name, detail: t, icon: image))
         }
+        for r in closedRows(beside: Set(rows.keys), in: now) { rows[r.id] = r }
         apps = rows.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         let order = UserDefaults.standard.stringArray(forKey: "order") ?? []
         found = beads.sorted {
@@ -184,6 +189,16 @@ final class Cloche: NSObject, NSApplicationDelegate {
         if !unknown.isEmpty, !unfolded { peek(unknown) } else { check(after: 1.2) }
     }
 
+    /// Apps Cloche hides, or was told to leave alone, whose icon can't be read now: most often because the app is closed.
+    private func closedRows(beside shown: Set<String>, in doc: SwitchDocument?) -> [AppRow] {
+        guard let doc else { return [] }
+        var seen = Set(shown.map(owner))
+        return switches.ledger.union(kept).sorted().compactMap { id in
+            guard !id.hasPrefix("com.apple."), !switches.isUserHidden(id, in: doc), let url = Installed.find(id), seen.insert(owner(id)).inserted else { return nil }
+            return AppRow(id: id, name: Installed.name(url), icon: Self.picture(at: url), open: Installed.isOpen(id))
+        }
+    }
+
     /// macOS ignores the switch while it is creating an icon (app start, wake, unlock) and only obeys a later change
     /// from on to off. So look at the real bar, and flip the switch again for anything still showing.
     private func check(after delay: Double) {
@@ -193,7 +208,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
             #if DEMO
             if posing { return }
             #endif
-            var hidden = extras.values.filter { !self.kept.contains($0.bundleID) }
+            var hidden = extras.values.filter { !self.isKept($0.bundleID) }
             // With the capsule quiet, macOS puts a small icon in its place. That one is tucked away like any other.
             if access.quiet, let a = NSRunningApplication.runningApplications(withBundleIdentifier: Pill.agent).first {
                 hidden.append(Extra(bundleID: Pill.agent, pid: a.processIdentifier, index: 0, title: nil))
@@ -258,8 +273,11 @@ final class Cloche: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// An app and its helpers can share one switch in macOS, so they are kept or hidden together.
+    private func owner(_ id: String) -> String { owners[id] ?? id }
+    func isKept(_ id: String) -> Bool { kept.contains(id) || kept.contains { owner($0) == owner(id) } }
     func keep(_ id: String, _ inBar: Bool) {
-        if inBar { kept.insert(id) } else { kept.remove(id) }
+        if inBar { kept.insert(id) } else { kept = kept.filter { owner($0) != owner(id) } }
         UserDefaults.standard.set(kept.sorted(), forKey: "kept")
         sync()
     }
@@ -288,10 +306,12 @@ final class Cloche: NSObject, NSApplicationDelegate {
 
     /// Helpers that live inside another app often have no icon of their own; borrow the outer app's.
     private static func picture(_ app: NSRunningApplication) -> NSImage {
-        if let path = app.bundleURL?.path, let r = path.range(of: ".app/") {
-            return NSWorkspace.shared.icon(forFile: String(path[..<r.lowerBound]) + ".app")
-        }
+        if let url = app.bundleURL, url.path.contains(".app/") { return picture(at: url) }
         return app.icon ?? NSImage(named: NSImage.applicationIconName)!
+    }
+    private static func picture(at url: URL) -> NSImage {
+        let path = url.path, outer = path.range(of: ".app/").map { String(path[..<$0.lowerBound]) + ".app" }
+        return NSWorkspace.shared.icon(forFile: outer ?? path)
     }
 
     // MARK: Opening
@@ -612,6 +632,11 @@ final class Cloche: NSObject, NSApplicationDelegate {
         load(); vitals.watch(true); access.watch(true); offerHint()
         panel.open(from: CGPoint(x: x, y: screen.frame.maxY), on: screen)
         return panel
+    }
+    /// As if these apps had an icon just now. The switches are the test's own.
+    func demoTook(_ ids: [String]) {
+        trusted = true; folder = true; lending = false
+        took(ids.enumerated().map { Extra(bundleID: $1, pid: pid_t(-10 - $0), index: 0, title: nil) }, [])
     }
     func demoClose() { panel.dismiss() }
     func demoStyle(_ s: Style) { panel.deck.style = s }

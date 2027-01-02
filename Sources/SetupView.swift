@@ -117,9 +117,10 @@ struct SetupView: View {
                     ForEach(cloche.apps) { app in
                         HStack(spacing: 11) {
                             Image(nsImage: app.icon).resizable().frame(width: 24, height: 24)
-                            Text(app.name).font(.system(size: 13))
+                            Text(app.name).font(.system(size: 13)).lineLimit(1)
                             Spacer()
-                            Toggle(app.name, isOn: Binding(get: { !cloche.kept.contains(app.id) }, set: { cloche.keep(app.id, !$0) }))
+                            if !app.open { Text("Not open").font(.system(size: 12)).foregroundStyle(.secondary) }
+                            Toggle(app.name, isOn: Binding(get: { !cloche.isKept(app.id) }, set: { cloche.keep(app.id, !$0) }))
                                 .labelsHidden().toggleStyle(.switch).controlSize(.small)
                         }
                         .padding(.vertical, 7)
