@@ -1,5 +1,6 @@
 #if DEMO
 import SwiftUI
+import ScreenCaptureKit
 @MainActor enum Demo {
     /// Pictures land in build/shots of the folder the test is started from.
     static let dir: String = {
@@ -15,6 +16,14 @@ import SwiftUI
             guard let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return print("no picture", n) }
             v.cacheDisplay(in: v.bounds, to: r)
             try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: dir + n + ".png")); return
+        }
+        if DeckPanel.behind {
+            // Only the test's own windows, as macOS would show them, whatever lies in front.
+            let mine = Set(NSApp.windows.compactMap { CGWindowID(exactly: $0.windowNumber) })
+            guard let all = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false), let d = all.displays.first(where: { $0.frame.contains(CGPoint(x: region.midX, y: region.midY)) }) else { return print("no picture", n) }
+            let c = SCStreamConfiguration(); c.sourceRect = region.offsetBy(dx: -d.frame.minX, dy: -d.frame.minY); c.width = Int(region.width); c.height = Int(region.height); c.showsCursor = false
+            guard let i = try? await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: d, including: all.windows.filter { mine.contains($0.windowID) }), configuration: c) else { return print("no picture", n) }
+            try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: dir + n + ".png")); return
         }
         let r = region, p = Process(); p.launchPath = "/usr/sbin/screencapture"
         p.arguments = ["-x", "-R\(Int(r.minX)),\(Int(r.minY)),\(Int(r.width)),\(Int(r.height))", dir + n + ".png"]
@@ -43,7 +52,7 @@ import SwiftUI
             }
             let s = NSScreen.screens.last!, main = NSScreen.screens[0].frame.maxY
             let bg = NSWindow(contentRect: NSRect(x: s.frame.minX, y: s.frame.maxY - 660, width: s.frame.width, height: 630), styleMask: .borderless, backing: .buffered, defer: false)
-            bg.contentView = NSHostingView(rootView: Backdrop()); bg.level = .floating; bg.orderFrontRegardless()
+            bg.contentView = NSHostingView(rootView: Backdrop()); bg.level = DeckPanel.behind ? DeckPanel.low : .floating; bg.ignoresMouseEvents = DeckPanel.behind; bg.orderFrontRegardless()
             let x = s.frame.minX + 1150
             DeckPanel.stubborn = true
             let part = CommandLine.arguments.dropFirst().first ?? "faces"

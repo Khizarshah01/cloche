@@ -87,6 +87,9 @@ final class Cloche: NSObject, NSApplicationDelegate {
         #endif
         checkAccess()
         icon.set(level: ready ? 0.6 : 0.15)
+        #if DEMO
+        if DeckPanel.behind { return }
+        #endif
         if !ready { showWindow() }
     }
 

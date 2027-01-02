@@ -25,6 +25,9 @@ final class DeckPanel: NSPanel {
     #if DEMO
     static var pace = 1.0
     static var stubborn = false
+    /// "--behind": the test stays behind every other window and leaves the keyboard alone.
+    static let behind = CommandLine.arguments.contains("--behind")
+    static let low = NSWindow.Level(Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
     #else
     static let pace = 1.0
     static let stubborn = false
@@ -60,7 +63,11 @@ final class DeckPanel: NSPanel {
         deck.center = min(max(anchor.x - x, Deck.size.width / 2 + 24), width - Deck.size.width / 2 - 112)
         deck.handCenter = width / 2
         deck.open(on: suit)
+        #if DEMO
+        if Self.behind { level = NSWindow.Level(Self.low.rawValue + 1); ignoresMouseEvents = true; orderFrontRegardless() } else { makeKeyAndOrderFront(nil) }
+        #else
         makeKeyAndOrderFront(nil)
+        #endif
         run()
         outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated { if self?.busy == false, !Self.stubborn { self?.why("outside click"); self?.dismiss() } }
@@ -83,7 +90,7 @@ final class DeckPanel: NSPanel {
 
     private func run() {
         #if DEMO
-        if Self.dark {
+        if Self.dark || Self.behind {
             guard hand == nil else { return }
             var last = CACurrentMediaTime()
             let t = Timer(timeInterval: 1 / 120, repeats: true) { [weak self] _ in MainActor.assumeIsolated { let now = CACurrentMediaTime(); self?.advance(now - last); last = now } }

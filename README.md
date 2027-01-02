@@ -37,7 +37,7 @@ You need Xcode.
 
 ```sh
 ./build.sh      # makes build/Cloche.app
-./test.sh       # clicks through both styles in a test copy; changes nothing on your Mac
+./test.sh       # clicks through both styles in a test copy; changes nothing on your Mac (add --behind to keep working meanwhile)
 ./release.sh    # makes the disk image for other Macs
 ```
 
@@ -45,7 +45,7 @@ Commits start with `feat:`, `fix:`, `test:`, `docs:`, `build:` or `chore:`.
 
 ## Notes
 
-- `./build.sh` makes `build/Cloche.app`. `./build.sh demo` makes a scripted visual test that changes nothing. `./build.sh verify` makes a self-check that hides real icons, so quit Cloche first. `./release.sh` makes the disk image for other Macs: Developer ID signature, then Apple's check if your login is saved (see the top of the script).
+- `./build.sh` makes `build/Cloche.app`. `./build.sh demo` makes a scripted visual test that changes nothing. With `--behind` the test stays behind your other windows, leaves the keyboard alone and still takes its pictures. `./build.sh verify` makes a self-check that hides real icons, so quit Cloche first. `./release.sh` makes the disk image for other Macs: Developer ID signature, then Apple's check if your login is saved (see the top of the script).
 - **Before a release:** raise the version in `Resources/Info.plist`. The "Updates" and "Contact" links in settings are there too (`ClochePage`, `ClocheContact`).
 - **Removing:** "Remove Cloche…" in settings puts every icon back, forgets the settings and moves Cloche to the Trash. Dragging Cloche to the Trash or deleting it while it runs puts the icons back too (`Leave.swift`).
 - **Hiding:** Cloche turns off an app's own "Allow in the Menu Bar" switch (System Settings › Menu Bar). It writes down each switch before touching it (`ledger`) and turns those back on when it quits. After a crash, open Cloche again and quit it.
