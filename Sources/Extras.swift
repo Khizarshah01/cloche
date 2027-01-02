@@ -163,6 +163,32 @@ enum Extras {
         return nil
     }
 
+    /// Slides a popover that opened at its hidden icon over to Cloche's icon. Real menus can't be moved: macOS places
+    /// those itself. Ordinary windows, and anything not hanging from the bar, stay where their app put them.
+    static func tuck(_ ids: Set<CGWindowID>, of pid: pid_t, under x: CGFloat, within screens: [CGRect]) {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.25)
+        // A popover can be several windows, and moving one may carry the others along. So move one, then look again.
+        for _ in 0..<4 {
+            let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+            let off: [(CGRect, CGPoint)] = all.compactMap { w in
+                guard (w[kCGWindowNumber as String] as? CGWindowID).map(ids.contains) == true,
+                      let layer = w[kCGWindowLayer as String] as? Int, layer > 0, layer != Int(CGWindowLevelForKey(.popUpMenuWindow)),
+                      let d = w[kCGWindowBounds as String] as? NSDictionary, let f = CGRect(dictionaryRepresentation: d),
+                      let s = screens.first(where: { $0.minX <= f.midX && f.midX < $0.maxX && abs(f.minY - $0.minY) < 60 }),
+                      s.minX <= x, x < s.maxX, f.width < s.width - 16 else { return nil }
+                let to = min(max(x - f.width / 2, s.minX + 8), s.maxX - f.width - 8)
+                return abs(to - f.minX) > 2 ? (f, CGPoint(x: to, y: f.minY)) : nil
+            }
+            // The smallest is the popover itself; a bigger one is the frame or shadow around it.
+            guard let (f, target) = off.min(by: { $0.0.width * $0.0.height < $1.0.width * $1.0.height }) else { return }
+            var to = target
+            guard let e = (attr(app, kAXWindowsAttribute) as? [AXUIElement] ?? []).first(where: { frame($0).map { abs($0.minX - f.minX) < 2 && abs($0.width - f.width) < 2 } == true }),
+                  let v = AXValueCreate(.cgPoint, &to), AXUIElementSetAttributeValue(e, kAXPositionAttribute as CFString, v) == .success else { return }
+            usleep(40_000)
+        }
+    }
+
     /// Waits until a lent icon has settled in the bar.
     static func waitUntilDrawn(_ x: Extra, bars: [CGRect]) -> Bool {
         var last: CGRect?, same = 0

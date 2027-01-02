@@ -489,8 +489,9 @@ final class Cloche: NSObject, NSApplicationDelegate {
         panel.dismiss()
         let main = NSScreen.screens.first?.frame.maxY ?? 0
         let bars = NSScreen.screens.map { CGRect(x: $0.frame.minX, y: main - $0.frame.maxY, width: $0.frame.width, height: 40) }
+        let dome = icon.item.button?.window?.frame.midX ?? 0
         Extras.queue.async { [weak self] in
-            if Extras.pressAndWatch(x) != nil { return }
+            if let ids = Extras.pressAndWatch(x) { return Extras.tuck(ids, of: x.pid, under: dome, within: bars) }
             let lent = DispatchQueue.main.sync { () -> Bool in
                 guard let self else { return false }
                 self.lending = true
@@ -499,6 +500,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
             var opened = false
             if lent, Extras.waitUntilDrawn(x, bars: bars), let ids = Extras.pressAndWatch(x) {
                 opened = true
+                Extras.tuck(ids, of: x.pid, under: dome, within: bars)
                 Extras.waitUntilClosed(ids, pid: x.pid)
             }
             let copy = opened ? nil : Extras.menu(of: x)
