@@ -92,7 +92,7 @@
 "Checking" = "檢查中";
 "Online" = "已連線";
 "Weak Wi-Fi: move closer to the router" = "Wi-Fi 訊號弱：請靠近路由器";
-"No internet" = "無網際網路";
+"No internet" = "無法上網";
 "The cable works; the trouble is beyond it" = "網路線正常，問題出在更遠端";
 "Wi-Fi works; the trouble is beyond it" = "Wi-Fi 正常，問題出在更遠端";
 "Offline" = "離線";
