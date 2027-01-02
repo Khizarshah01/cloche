@@ -208,6 +208,7 @@ enum Pill {
         p.canChooseFiles = true; p.canChooseDirectories = false; p.allowsMultipleSelection = false; p.showsHiddenFiles = true
         p.prompt = L("Allow")
         p.message = L("To hide macOS’s access alert for these %d apps, select “com.apple.universalaccess.plist” and click Allow. A new app will still bring the alert back.", count)
+        p.collectionBehavior.insert([.moveToActiveSpace, .fullScreenAuxiliary])
         NSApp.activate()
         p.begin { r in
             withExtendedLifetime(only) {}
@@ -216,6 +217,7 @@ enum Pill {
             _ = url.startAccessingSecurityScopedResource()
             done(true)
         }
+        p.orderFrontRegardless()
     }
     static func reopen() {
         guard let d = UserDefaults.standard.data(forKey: "capsuleBookmark") else { return }

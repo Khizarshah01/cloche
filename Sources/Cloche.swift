@@ -552,11 +552,21 @@ final class Cloche: NSObject, NSApplicationDelegate {
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: b.bounds.maxY + 6), in: b)
     }
 
+    /// Centres the window on the active display, keeping it inside the visible frame above the Dock.
+    private func placeWindow(_ w: NSWindow) {
+        let mouse = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? w.screen ?? NSScreen.main ?? NSScreen.screens[0]
+        let s = screen.visibleFrame
+        let x = min(max(s.midX - w.frame.width / 2, s.minX), s.maxX - w.frame.width)
+        let y = min(max(s.minY, s.midY - w.frame.height / 2), s.maxY - w.frame.height)
+        w.setFrameOrigin(NSPoint(x: x, y: y))
+    }
+
     /// Setup and settings differ in height; without this the taller one runs off a laptop's screen.
     func recentre() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-            guard let w = self?.window, w.isVisible, let s = w.screen?.visibleFrame else { return }
-            w.setFrameOrigin(NSPoint(x: min(max(w.frame.minX, s.minX), s.maxX - w.frame.width), y: max(s.minY, s.midY - w.frame.height / 2)))
+            guard let self, let w = self.window, w.isVisible else { return }
+            self.placeWindow(w)
         }
     }
     func showWindow() {
@@ -564,6 +574,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
             let w = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: true)
             w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.title = "Cloche"
             w.isReleasedWhenClosed = false; w.isMovableByWindowBackground = true
+            w.collectionBehavior.insert([.moveToActiveSpace, .fullScreenAuxiliary])
             let host = NSHostingController(rootView: SetupView(cloche: self).ignoresSafeArea())
             host.safeAreaRegions = []
             host.sizingOptions = [.preferredContentSize]
@@ -576,9 +587,13 @@ final class Cloche: NSObject, NSApplicationDelegate {
         }
         checkAccess(); if ready { sync() }
         vitals.watch(true); access.watch(true)
-        window?.center()
-        NSApp.activate()
-        window?.makeKeyAndOrderFront(nil)
+        if let w = window {
+            placeWindow(w)
+            NSApp.activate()
+            w.orderFrontRegardless()
+            w.makeKeyAndOrderFront(nil)
+        }
+        recentre()
     }
 
     private func registerHotKey() {
