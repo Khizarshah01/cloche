@@ -15,14 +15,22 @@ enum PaneMap {
     static var inner: CGFloat { width - pad * 2 }
     static func iconsHeight(_ rows: Int) -> CGFloat { CGFloat(rows) * 42 + 16 }
     static func top(_ rows: Int) -> CGFloat { pad + iconsHeight(rows) + gap }
-    static func dockY(_ rows: Int) -> CGFloat { top(rows) + region + gap }
-    static func height(_ rows: Int) -> CGFloat { dockY(rows) + dock + pad }
-    static func settings(_ rows: Int) -> CGRect { CGRect(x: width - pad - dock, y: dockY(rows), width: dock, height: dock) }
+    /// The displays have a strip of their own above the dock. It stays when a tile opens.
+    @MainActor static var screens = 1
+    @MainActor static func strip(_ rows: Int) -> CGRect { CGRect(x: pad, y: top(rows) + region + gap, width: screens == 0 ? inner : inner - dock - gap, height: screens < 2 ? dock : CGFloat(screens) * 27 + 12) }
+    @MainActor static func off(_ rows: Int) -> CGRect { let s = strip(rows); return screens == 0 ? s : CGRect(x: width - pad - dock, y: s.midY - dock / 2, width: dock, height: dock) }
+    @MainActor static func line(_ i: Int, _ rows: Int) -> CGRect { let s = strip(rows), h = screens < 2 ? s.height : 27; return CGRect(x: s.minX + 40, y: s.minY + (screens < 2 ? 0 : 6) + CGFloat(i) * h + (h - 20) / 2, width: s.width - 94, height: 20) }
+    /// A scale is thin; the place to take hold of it is not.
+    @MainActor static func grip(_ i: Int, _ rows: Int) -> CGRect { line(i, rows).insetBy(dx: -10, dy: screens < 2 ? -9 : -3.5) }
+    @MainActor static func dockY(_ rows: Int) -> CGFloat { strip(rows).maxY + gap }
+    @MainActor static func height(_ rows: Int) -> CGFloat { dockY(rows) + dock + pad }
+    @MainActor static func settings(_ rows: Int) -> CGRect { CGRect(x: width - pad - dock, y: dockY(rows), width: dock, height: dock) }
 
     enum Form { case tile, full, chip }
-    static func place(_ s: Suit, focus: Suit?, rows: Int) -> (CGRect, Form) {
+    @MainActor static func place(_ s: Suit, focus: Suit?, rows: Int) -> (CGRect, Form) {
         let y = top(rows)
         if s == .icons { return (CGRect(x: pad, y: pad, width: inner, height: iconsHeight(rows)), .tile) }
+        if s == .display { return (strip(rows), .tile) }
         guard let focus, focus != .icons else {
             switch s {
             case .memory: return (CGRect(x: pad, y: y, width: 150, height: 176), .tile)
@@ -74,6 +82,7 @@ final class Pane {
     var content: CGFloat = 0                // how much of what is on the glass can be seen
     var pointer: CGPoint?                   // on the sheet
     var rows = 1
+    var screens = 1 { didSet { PaneMap.screens = screens } }
     @ObservationIgnored private var vel = (x: CGFloat(0), y: CGFloat(0), w: CGFloat(0), h: CGFloat(0))
     @ObservationIgnored private var clock: CGFloat = 0
     @ObservationIgnored private var isOpen = false
@@ -84,7 +93,7 @@ final class Pane {
     var full: CGRect { CGRect(origin: home, size: CGSize(width: PaneMap.width, height: PaneMap.height(rows))) }
 
     func open(from origin: CGPoint, home: CGPoint, on suit: Suit?) {
-        self.home = home; focus = suit == .icons ? nil : suit; isOpen = true; clock = 0; content = 0; pointer = nil
+        self.home = home; focus = suit == .icons || suit == .display ? nil : suit; isOpen = true; clock = 0; content = 0; pointer = nil
         bead = CGRect(x: origin.x - 11, y: origin.y - 9, width: 22, height: 22); sheet = bead; vel = (0, 0, 0, 0)
         for t in tiles { let p = PaneMap.place(t.suit, focus: focus, rows: rows); t.frame = p.0; t.v = (0, 0, 0, 0); t.wind = 0; forms(t, p.1, 1) }
     }

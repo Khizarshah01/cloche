@@ -45,6 +45,7 @@ extension Cloche {
         // Each step keeps its own recovery records on failure. Always try both.
         let icons = switches.restoreAll()
         let alerts = access.standDown()
+        screens.restore()
         return icons && alerts
     }
     func askToRemove() {

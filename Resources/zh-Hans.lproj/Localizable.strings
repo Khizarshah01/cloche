@@ -160,3 +160,18 @@
 "Cancel" = "取消";
 "Cloche couldn’t restore all settings" = "Cloche 无法恢复所有设置";
 "Try “Remove Cloche” again. If it still fails, restore hidden icons and access alerts in System Settings under Menu Bar and Privacy & Security before moving Cloche to the Trash." = "请重试“卸载 Cloche”。如果仍然失败，请先在「系统设置」的「菜单栏」与「隐私与安全性」中恢复被隐藏的图标和权限提示，再将 Cloche 移到废纸篓。";
+
+/* Display */
+"Display" = "显示器";
+"Turn Off Screen" = "关闭屏幕";
+"Turn off my screen" = "关闭我的屏幕";
+"Turn off my screens" = "关闭我的所有屏幕";
+"Bright" = "明亮";
+"Soft" = "柔和";
+"Dim" = "昏暗";
+"Dark" = "漆黑";
+"%d%% on %@" = "%d%%，%@";
+"%d displays" = "%d 台显示器";
+"Fixed" = "固定";
+"This display sets its own light" = "这台显示器自行调节亮度";
+"Built-in Display" = "内建显示器";

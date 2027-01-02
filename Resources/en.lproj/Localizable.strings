@@ -160,3 +160,18 @@
 "Cancel" = "Cancel";
 "Cloche couldn’t restore all settings" = "Cloche couldn’t restore all settings";
 "Try “Remove Cloche” again. If it still fails, restore hidden icons and access alerts in System Settings under Menu Bar and Privacy & Security before moving Cloche to the Trash." = "Try “Remove Cloche” again. If it still fails, restore hidden icons and access alerts in System Settings under Menu Bar and Privacy & Security before moving Cloche to the Trash.";
+
+/* Display */
+"Display" = "Display";
+"Turn Off Screen" = "Turn Off Screen";
+"Turn off my screen" = "Turn off my screen";
+"Turn off my screens" = "Turn off my screens";
+"Bright" = "Bright";
+"Soft" = "Soft";
+"Dim" = "Dim";
+"Dark" = "Dark";
+"%d%% on %@" = "%d%% on %@";
+"%d displays" = "%d displays";
+"Fixed" = "Fixed";
+"This display sets its own light" = "This display sets its own light";
+"Built-in Display" = "Built-in Display";

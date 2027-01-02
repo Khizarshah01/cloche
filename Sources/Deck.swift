@@ -2,9 +2,9 @@ import AppKit
 import Observation
 
 enum Suit: Int, CaseIterable, Identifiable {
-    case icons, storage, memory, cpu, network, access
+    case icons, storage, memory, cpu, network, access, display
     var id: Int { rawValue }
-    var name: String { [L("Icons"), L("Storage"), L("Memory"), L("CPU"), L("Network"), L("Access")][rawValue] }
+    var name: String { [L("Icons"), L("Storage"), L("Memory"), L("CPU"), L("Network"), L("Access"), L("Display")][rawValue] }
     static let count = allCases.count
 }
 
@@ -27,7 +27,7 @@ final class Card: Identifiable {
     init(_ s: Suit) { suit = s }
 }
 
-/// Six cards on springs. They hang from the menu bar as a stack, or lie side by side as a hand.
+/// Seven cards on springs. They hang from the menu bar as a stack, or lie side by side as a hand.
 @Observable @MainActor
 final class Deck {
     static let size = CGSize(width: 288, height: 356)
@@ -39,10 +39,12 @@ final class Deck {
     let tray = Tray()
     let vitals: Vitals
     let access: Access
+    let screens: Screens
     let gauges = Gauges()
+    let dimmer = Dimmer()
     let pane = Pane()
     var style = Style.saved
-    @ObservationIgnored var width: CGFloat = 1160
+    @ObservationIgnored var width: CGFloat = 1344
 
     var order = Suit.allCases               // top card first
     var isSpread = false
@@ -63,7 +65,7 @@ final class Deck {
     @ObservationIgnored private var riffle: [(at: CGFloat, forward: Bool, side: CGFloat)] = []
     @ObservationIgnored var onFlip: (() -> Void)?
 
-    init(vitals: Vitals, access: Access) { self.vitals = vitals; self.access = access }
+    init(vitals: Vitals, access: Access, screens: Screens) { self.vitals = vitals; self.access = access; self.screens = screens }
 
     var calm: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
     subscript(_ s: Suit) -> Card { cards[s.rawValue] }
@@ -82,7 +84,7 @@ final class Deck {
         }
         tray.pane = style == .pane
         if style == .pane {
-            pane.rows = tray.paneRows
+            pane.rows = tray.paneRows; pane.screens = screens.list.count
             let x = min(max(origin.x, PaneMap.width / 2 + 14), width - PaneMap.width / 2 - 14)
             pane.open(from: origin, home: CGPoint(x: x - PaneMap.width / 2, y: top + 8), on: suit)
         }
@@ -97,7 +99,7 @@ final class Deck {
         if style == .pane { pane.arrive() } else { still() }
         tray.arrive()
     }
-    func close() { isOpen = false; clock = 0; riffle = []; grab = nil; pressed = nil; cursor = nil; hoverTab = nil; tray.close(); pane.close(); cards.forEach { $0.pointer = nil } }
+    func close() { isOpen = false; dimmer.letGo(); clock = 0; riffle = []; grab = nil; pressed = nil; cursor = nil; hoverTab = nil; tray.close(); pane.close(); cards.forEach { $0.pointer = nil } }
     var gathered: Bool { !isOpen && (clock > 0.4 || calm || !Self.lively) }
 
     // MARK: Moves
@@ -141,7 +143,7 @@ final class Deck {
     private func place(_ c: Card) -> Place {
         if isSpread {
             let i = CGFloat(c.suit.rawValue) - CGFloat(Suit.count - 1) / 2
-            return Place(p: CGPoint(x: handCenter + i * 184, y: rest.y - 22 + i * i * 6), a: i * 2.3, s: 0.665, z: Double(c.suit.rawValue))
+            return Place(p: CGPoint(x: handCenter + i * min(184, (width - 236) / CGFloat(Suit.count - 1)), y: rest.y - 22 + i * i * 6), a: i * 2.3, s: 0.665, z: Double(c.suit.rawValue))
         }
         let n = CGFloat(order.firstIndex(of: c.suit) ?? 0)
         let lift: CGFloat = n > 0 && hoverTab == c.suit.rawValue ? 1 : 0
@@ -153,9 +155,10 @@ final class Deck {
     func step(_ dt: CGFloat) {
         clock += dt
         while let r = riffle.first, clock >= r.at { riffle.removeFirst(); flip(forward: r.forward, side: r.side) }
-        gauges.step(dt, vitals)
+        gauges.step(dt, vitals); dimmer.step(min(dt, 1 / 20), calm: calm)
         if style == .pane {
             if pane.rows != tray.paneRows { pane.rows = tray.paneRows }
+            if pane.screens != screens.list.count { pane.screens = screens.list.count }
             pane.step(min(dt, 1 / 20), calm: calm); tray.step(min(dt, 1 / 20), calm: calm); return
         }
         var left = min(dt, 1 / 20)
