@@ -72,17 +72,17 @@ struct SetupView: View {
     private var steps: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 5) {
-                Text("Every menu bar icon, in one place").font(.system(size: 22, weight: .bold))
-                Text("macOS guards the menu bar, so Cloche needs your OK twice. Quit Cloche and every icon comes back.")
+                Text(L("Every menu bar icon, in one place")).font(.system(size: 22, weight: .bold))
+                Text(L("macOS guards the menu bar, so Cloche needs your OK twice. Quit Cloche and every icon comes back."))
                     .font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            step(done: cloche.trusted, next: true, title: "Let Cloche open your icons",
-                 text: "In the list that opens, click + and choose Cloche, then turn it on. macOS calls this Accessibility.",
-                 button: "Open Settings") { Trust.request() }
-            step(done: cloche.folder, next: cloche.trusted, title: "Let Cloche tuck them away",
-                 text: "Cloche flips the same switches as System Settings › Menu Bar. The right folder is already picked; click Allow.",
-                 button: "Choose Folder") { cloche.askForFolder() }
-            Toggle("Open Cloche when your Mac starts", isOn: $wantsLogin).font(.system(size: 13)).padding(.leading, 37)
+            step(done: cloche.trusted, next: true, title: L("Let Cloche open your icons"),
+                 text: L("In the list that opens, click + and choose Cloche, then turn it on. macOS calls this Accessibility."),
+                 button: L("Open Settings")) { Trust.request() }
+            step(done: cloche.folder, next: cloche.trusted, title: L("Let Cloche tuck them away"),
+                 text: L("Cloche flips the same switches as System Settings › Menu Bar. The right folder is already picked; click Allow."),
+                 button: L("Choose Folder")) { cloche.askForFolder() }
+            Toggle(L("Open Cloche when your Mac starts"), isOn: $wantsLogin).font(.system(size: 13)).padding(.leading, 37)
         }
     }
 
@@ -94,7 +94,7 @@ struct SetupView: View {
                 Text(text).font(.system(size: 12.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 10)
-            if done { Text("Done").font(.system(size: 12.5, weight: .medium)).foregroundStyle(.secondary).padding(.top, 3) }
+            if done { Text(L("Done")).font(.system(size: 12.5, weight: .medium)).foregroundStyle(.secondary).padding(.top, 3) }
             else if next { Button(button, action: action).buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large) }
             else { Button(button, action: action).buttonBorderShape(.capsule).controlSize(.large) }
         }
@@ -105,12 +105,12 @@ struct SetupView: View {
     private var settings: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Style").font(.system(size: 17, weight: .bold))
+                Text(L("Style")).font(.system(size: 17, weight: .bold))
                 HStack(spacing: 12) { ForEach(Style.allCases) { s in StylePick(style: s, on: cloche.style == s) { cloche.style = s } } }
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text("Kept in Cloche").font(.system(size: 17, weight: .bold))
-                Text("Turn one off to leave it in the menu bar.")
+                Text(L("Kept in Cloche")).font(.system(size: 17, weight: .bold))
+                Text(L("Turn one off to leave it in the menu bar."))
                     .font(.system(size: 12.5)).foregroundStyle(.secondary)
             }
             ScrollView {
@@ -120,36 +120,36 @@ struct SetupView: View {
                             Image(nsImage: app.icon).resizable().frame(width: 24, height: 24)
                             Text(app.name).font(.system(size: 13)).lineLimit(1)
                             Spacer()
-                            if !app.open { Text("Not open").font(.system(size: 12)).foregroundStyle(.secondary) }
+                            if !app.open { Text(L("Not open")).font(.system(size: 12)).foregroundStyle(.secondary) }
                             Toggle(app.name, isOn: Binding(get: { !cloche.isKept(app.id) }, set: { cloche.keep(app.id, !$0) }))
                                 .labelsHidden().toggleStyle(.switch).controlSize(.small)
                         }
                         .padding(.vertical, 7)
                         if app.id != cloche.apps.last?.id { Divider().padding(.leading, 35) }
                     }
-                    if cloche.apps.isEmpty { Text("Apps show up here once they put an icon in the menu bar.").font(.system(size: 12.5)).foregroundStyle(.secondary).padding(.vertical, 20) }
+                    if cloche.apps.isEmpty { Text(L("Apps show up here once they put an icon in the menu bar.")).font(.system(size: 12.5)).foregroundStyle(.secondary).padding(.vertical, 20) }
                 }
             }
             .frame(height: min(157, max(60, CGFloat(cloche.apps.count) * 39)))
             Divider()
-            Toggle("Open at login", isOn: $login)
+            Toggle(L("Open at login"), isOn: $login)
                 .onChange(of: login) { _, on in
                     if on != (SMAppService.mainApp.status == .enabled) { setLogin(on) }
                 }
-            Toggle("Animate opening and closing", isOn: $lively)
-            Toggle("Play a note as the pointer crosses each icon", isOn: $sound)
+            Toggle(L("Animate opening and closing"), isOn: $lively)
+            Toggle(L("Play a note as the pointer crosses each icon"), isOn: $sound)
             HStack {
-                Text("Open from anywhere").foregroundStyle(.primary)
+                Text(L("Open from anywhere")).foregroundStyle(.primary)
                 Spacer()
                 Text("⌃ ⌥ M").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
             }
             Divider()
             HStack(spacing: 14) {
-                Text("Cloche \(Info.version)").foregroundStyle(.secondary)
-                if let u = Info.page { Link("Updates", destination: u) }
-                if let u = Info.contact { Link("Contact", destination: u) }
+                Text(L("Cloche %@", Info.version)).foregroundStyle(.secondary)
+                if let u = Info.page { Link(L("Updates"), destination: u) }
+                if let u = Info.contact { Link(L("Contact"), destination: u) }
                 Spacer()
-                Button("Remove Cloche…") { cloche.askToRemove() }.controlSize(.small)
+                Button(L("Remove Cloche…")) { cloche.askToRemove() }.controlSize(.small)
             }
             .font(.system(size: 12))
         }

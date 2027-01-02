@@ -1,0 +1,162 @@
+/* Suits */
+"Icons" = "Icons";
+"Storage" = "Storage";
+"Memory" = "Memory";
+"CPU" = "CPU";
+"Network" = "Network";
+"Access" = "Access";
+
+/* Styles */
+"Deck" = "Deck";
+"Pane" = "Pane";
+"One card at a time" = "One card at a time";
+"Everything at once, on glass" = "Everything at once, on glass";
+
+/* Setup & Settings */
+"Every menu bar icon, in one place" = "Every menu bar icon, in one place";
+"macOS guards the menu bar, so Cloche needs your OK twice. Quit Cloche and every icon comes back." = "macOS guards the menu bar, so Cloche needs your OK twice. Quit Cloche and every icon comes back.";
+"Let Cloche open your icons" = "Let Cloche open your icons";
+"In the list that opens, click + and choose Cloche, then turn it on. macOS calls this Accessibility." = "In the list that opens, click + and choose Cloche, then turn it on. macOS calls this Accessibility.";
+"Open Settings" = "Open Settings";
+"Let Cloche tuck them away" = "Let Cloche tuck them away";
+"Cloche flips the same switches as System Settings › Menu Bar. The right folder is already picked; click Allow." = "Cloche flips the same switches as System Settings › Menu Bar. The right folder is already picked; click Allow.";
+"Choose Folder" = "Choose Folder";
+"Open Cloche when your Mac starts" = "Open Cloche when your Mac starts";
+"Done" = "Done";
+"Style" = "Style";
+"Kept in Cloche" = "Kept in Cloche";
+"Turn one off to leave it in the menu bar." = "Turn one off to leave it in the menu bar.";
+"Apps show up here once they put an icon in the menu bar." = "Apps show up here once they put an icon in the menu bar.";
+"Not open" = "Not open";
+"Open at login" = "Open at login";
+"Animate opening and closing" = "Animate opening and closing";
+"Play a note as the pointer crosses each icon" = "Play a note as the pointer crosses each icon";
+"Open from anywhere" = "Open from anywhere";
+"Cloche %@" = "Cloche %@";
+"Updates" = "Updates";
+"Contact" = "Contact";
+"Remove Cloche…" = "Remove Cloche…";
+
+/* Deck & Pane */
+"Settings" = "Settings";
+"Lay out all cards" = "Lay out all cards";
+"Stack them" = "Stack them";
+"Lay them all out" = "Lay them all out";
+"Click a tile to open it. Type to find an icon." = "Click a tile to open it. Type to find an icon.";
+"Swipe or throw a card. Space lays them all out." = "Swipe or throw a card. Space lays them all out.";
+"Open %@ in macOS" = "Open %@ in macOS";
+"Back" = "Back";
+
+/* Icons */
+"Let go to keep it in the menu bar" = "Let go to keep it in the menu bar";
+"Drag it up to the menu bar, or reorder" = "Drag it up to the menu bar, or reorder";
+"Click to open" = "Click to open";
+"No icon with that name" = "No icon with that name";
+"No icon called “%@”" = "No icon called “%@”";
+"No icons tucked away" = "No icons tucked away";
+"icon" = "icon";
+"icons" = "icons";
+
+/* Storage */
+"GB free" = "GB free";
+"Each dot is 1 gigabyte" = "Each dot is 1 gigabyte";
+"Each dot is %d gigabytes" = "Each dot is %d gigabytes";
+"Getting low: %d of %d GB used" = "Getting low: %d of %d GB used";
+"%d of %d GB used" = "%d of %d GB used";
+
+/* Memory */
+"Full" = "Full";
+"Tight" = "Tight";
+"Fine" = "Fine";
+"%@ of %d GB" = "%@ of %d GB";
+"Quit something big" = "Quit something big";
+"Getting crowded" = "Getting crowded";
+
+/* CPU */
+"Calm" = "Calm";
+"Busy" = "Busy";
+"Flat out" = "Flat out";
+"%d%% in use" = "%d%% in use";
+"%d%% in use, warm" = "%d%% in use, warm";
+"%d%% in use, %@" = "%d%% in use, %@";
+"getting warm" = "getting warm";
+"hot and slowed down" = "hot and slowed down";
+"too hot, slowed down" = "too hot, slowed down";
+"macOS and the rest" = "macOS and the rest";
+
+/* Network */
+"Strong Wi-Fi" = "Strong Wi-Fi";
+"Fair Wi-Fi" = "Fair Wi-Fi";
+"Weak Wi-Fi" = "Weak Wi-Fi";
+"By cable" = "By cable";
+"Checking" = "Checking";
+"Online" = "Online";
+"Weak Wi-Fi: move closer to the router" = "Weak Wi-Fi: move closer to the router";
+"No internet" = "No internet";
+"The cable works; the trouble is beyond it" = "The cable works; the trouble is beyond it";
+"Wi-Fi works; the trouble is beyond it" = "Wi-Fi works; the trouble is beyond it";
+"Offline" = "Offline";
+"Not connected to any network" = "Not connected to any network";
+"Fast, even for big downloads" = "Fast, even for big downloads";
+"Good for 4K and video calls" = "Good for 4K and video calls";
+"Good for calls and HD video" = "Good for calls and HD video";
+"Slow: expect some waiting" = "Slow: expect some waiting";
+"Testing your download speed" = "Testing your download speed";
+"%d s ago: %@ down, %@ up" = "%d s ago: %@ down, %@ up";
+"No app is using it right now" = "No app is using it right now";
+"Testing" = "Testing";
+"Test again" = "Test again";
+"Test my speed" = "Test my speed";
+"%@ down" = "%@ down";
+"One moment" = "One moment";
+"Click to see why" = "Click to see why";
+
+/* Access */
+"%d apps" = "%d apps";
+"%@ is new" = "%@ is new";
+"now" = "now";
+"%d min ago" = "%d min ago";
+"%d h ago" = "%d h ago";
+"No app controls your Mac" = "No app controls your Mac";
+"1 app can control your Mac" = "1 app can control your Mac";
+"%d apps can control your Mac" = "%d apps can control your Mac";
+"Follows your keyboard and mouse" = "Follows your keyboard and mouse";
+"Has access, %@" = "Has access, %@";
+"Reached %@, %@" = "Reached %@, %@";
+"Reached %@ +%d, %@" = "Reached %@ +%d, %@";
+"app" = "app";
+"apps" = "apps";
+"new app" = "new app";
+"new apps" = "new apps";
+"%@ got access" = "%@ got access";
+"No app is reaching into others" = "No app is reaching into others";
+"A new app brings the alert back" = "A new app brings the alert back";
+"Can control your Mac" = "Can control your Mac";
+"Hide access alert" = "Hide access alert";
+
+/* Menus & Dialogs */
+"Show %@" = "Show %@";
+"Quit %@" = "Quit %@";
+"See Everything in Activity Monitor" = "See Everything in Activity Monitor";
+"Hide the Alert for %@" = "Hide the Alert for %@";
+"Show the Alert for %@" = "Show the Alert for %@";
+"Change Access in System Settings" = "Change Access in System Settings";
+"macOS didn’t let Cloche hide the alert" = "macOS didn’t let Cloche hide the alert";
+"Nothing was changed. You can turn it off app by app in System Settings › Privacy & Security." = "Nothing was changed. You can turn it off app by app in System Settings › Privacy & Security.";
+"Keep in Menu Bar" = "Keep in Menu Bar";
+"Open %@" = "Open %@";
+"Gather Icons" = "Gather Icons";
+"Show All Icons" = "Show All Icons";
+"Refresh Menu Bar" = "Refresh Menu Bar";
+"Settings…" = "Settings…";
+"Finish Setup…" = "Finish Setup…";
+"Quit Cloche" = "Quit Cloche";
+"This folder is already the right one. Just click Allow." = "This folder is already the right one. Just click Allow.";
+"Allow" = "Allow";
+"To hide macOS’s access alert for these %d apps, select “com.apple.universalaccess.plist” and click Allow. A new app will still bring the alert back." = "To hide macOS’s access alert for these %d apps, select “com.apple.universalaccess.plist” and click Allow. A new app will still bring the alert back.";
+"Remove Cloche from this Mac?" = "Remove Cloche from this Mac?";
+"Your icons go back to the menu bar, then Cloche moves itself to the Trash." = "Your icons go back to the menu bar, then Cloche moves itself to the Trash.";
+"Remove Cloche" = "Remove Cloche";
+"Cancel" = "Cancel";
+"Cloche couldn’t restore all settings" = "Cloche couldn’t restore all settings";
+"Try “Remove Cloche” again. If it still fails, restore hidden icons and access alerts in System Settings under Menu Bar and Privacy & Security before moving Cloche to the Trash." = "Try “Remove Cloche” again. If it still fails, restore hidden icons and access alerts in System Settings under Menu Bar and Privacy & Security before moving Cloche to the Trash.";

@@ -350,7 +350,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
     private func offerHint() {
         let n = UserDefaults.standard.integer(forKey: "opened")
         UserDefaults.standard.set(n + 1, forKey: "opened")
-        panel.deck.hint = n < 4 ? (panel.deck.style == .pane ? "Click a tile to open it. Type to find an icon." : "Swipe or throw a card. Space lays them all out.") : nil
+        panel.deck.hint = n < 4 ? (panel.deck.style == .pane ? L("Click a tile to open it. Type to find an icon.") : L("Swipe or throw a card. Space lays them all out.")) : nil
     }
 
     // MARK: Straight to the source
@@ -361,9 +361,9 @@ final class Cloche: NSObject, NSApplicationDelegate {
         let app = NSWorkspace.shared.runningApplications.first { $0.bundleURL?.path == path }
         let menu = NSMenu()
         if let app {
-            menu.addItem(Act("Show \(hog.name)") { [weak self] in self?.panel.dismiss(); app.activate() })
+            menu.addItem(Act(L("Show %@", hog.name)) { [weak self] in self?.panel.dismiss(); app.activate() })
             if app.bundleIdentifier != "com.apple.finder" {
-                menu.addItem(Act("Quit \(hog.name)") { [weak self] in
+                menu.addItem(Act(L("Quit %@", hog.name)) { [weak self] in
                     // macOS brings another app forward now. Stay, so the space it gives back can be seen.
                     self?.panel.patient = Date().addingTimeInterval(2.5)
                     app.terminate()
@@ -374,7 +374,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
             }
             menu.addItem(.separator())
         }
-        menu.addItem(Act("See Everything in Activity Monitor") { [weak self] in self?.go(to: suit) })
+        menu.addItem(Act(L("See Everything in Activity Monitor")) { [weak self] in self?.go(to: suit) })
         chosen = nil
         popUp(menu, at: place)
     }
@@ -382,14 +382,14 @@ final class Cloche: NSObject, NSApplicationDelegate {
     private func offer(_ c: Access.Client, at place: (NSView, CGPoint)) {
         let menu = NSMenu()
         if access.quiet {
-            if access.isNew(c) { menu.addItem(Act("Hide the Alert for \(c.name)") { [weak self] in self?.access.trust(c, true) }) }
-            else { menu.addItem(Act("Show the Alert for \(c.name)") { [weak self] in self?.access.trust(c, false) }) }
+            if access.isNew(c) { menu.addItem(Act(L("Hide the Alert for %@", c.name)) { [weak self] in self?.access.trust(c, true) }) }
+            else { menu.addItem(Act(L("Show the Alert for %@", c.name)) { [weak self] in self?.access.trust(c, false) }) }
             menu.addItem(.separator())
         }
         if let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == c.id }), c.id != Bundle.main.bundleIdentifier {
-            menu.addItem(Act("Quit \(c.name)") { app.terminate() })
+            menu.addItem(Act(L("Quit %@", c.name)) { app.terminate() })
         }
-        menu.addItem(Act("Change Access in System Settings") { [weak self] in self?.go(to: .access) })
+        menu.addItem(Act(L("Change Access in System Settings")) { [weak self] in self?.go(to: .access) })
         chosen = nil
         popUp(menu, at: place)
     }
@@ -407,7 +407,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
                 guard allowed else { return self.toggle(showing: .access) }
                 access.setQuiet(true) { ok in
                     self.watchPill(); self.nudges[Pill.agent] = nil
-                    if !ok { let a = NSAlert(); a.messageText = "macOS didn’t let Cloche hide the alert"; a.informativeText = "Nothing was changed. You can turn it off app by app in System Settings › Privacy & Security."; a.runModal() }
+                    if !ok { let a = NSAlert(); a.messageText = L("macOS didn’t let Cloche hide the alert"); a.informativeText = L("Nothing was changed. You can turn it off app by app in System Settings › Privacy & Security."); a.runModal() }
                     if !self.panel.deck.isOpen { self.toggle(showing: .access) }
                 }
             }
@@ -519,13 +519,13 @@ final class Cloche: NSObject, NSApplicationDelegate {
 
     private func options(for bead: Bead, _ x: Extra) {
         let menu = NSMenu()
-        menu.addItem(Act("Keep in Menu Bar") { [weak self] in self?.keep(x.bundleID, true) })
+        menu.addItem(Act(L("Keep in Menu Bar")) { [weak self] in self?.keep(x.bundleID, true) })
         menu.addItem(.separator())
-        menu.addItem(Act("Open \(bead.name)") { [weak self] in
+        menu.addItem(Act(L("Open %@", bead.name)) { [weak self] in
             self?.panel.dismiss()
             if let u = NSRunningApplication(processIdentifier: x.pid)?.bundleURL { NSWorkspace.shared.openApplication(at: u, configuration: .init()) }
         })
-        menu.addItem(Act("Quit \(bead.name)") { NSRunningApplication(processIdentifier: x.pid)?.terminate() })
+        menu.addItem(Act(L("Quit %@", bead.name)) { NSRunningApplication(processIdentifier: x.pid)?.terminate() })
         chosen = nil
         popUp(menu, under: bead.id)
     }
@@ -536,18 +536,18 @@ final class Cloche: NSObject, NSApplicationDelegate {
         panel.dismiss()
         let menu = NSMenu()
         if ready {
-            menu.addItem(Act(unfolded ? "Gather Icons" : "Show All Icons") { [weak self] in
+            menu.addItem(Act(unfolded ? L("Gather Icons") : L("Show All Icons")) { [weak self] in
                 guard let self else { return }
                 unfolded.toggle(); sync(); icon.set(level: level, gulp: unfolded ? -2 : 2)
             })
-            menu.addItem(Act("Refresh Menu Bar") {
+            menu.addItem(Act(L("Refresh Menu Bar")) {
                 // macOS's menu bar process sometimes stops following its own switches; it restarts by itself.
                 let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/killall"); p.arguments = ["MenuBarAgent"]; try? p.run()
             })
         }
-        menu.addItem(Act(ready ? "Settings…" : "Finish Setup…") { [weak self] in self?.showWindow() })
+        menu.addItem(Act(ready ? L("Settings…") : L("Finish Setup…")) { [weak self] in self?.showWindow() })
         menu.addItem(.separator())
-        menu.addItem(Act("Quit Cloche") { NSApp.terminate(nil) })
+        menu.addItem(Act(L("Quit Cloche")) { NSApp.terminate(nil) })
         guard let b = icon.item.button else { return }
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: b.bounds.maxY + 6), in: b)
     }

@@ -143,8 +143,8 @@ final class SwitchList {
         let panel = NSOpenPanel()
         panel.directoryURL = Self.folder
         panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.canCreateDirectories = false
-        panel.message = "This folder is already the right one. Just click Allow."
-        panel.prompt = "Allow"
+        panel.message = L("This folder is already the right one. Just click Allow.")
+        panel.prompt = L("Allow")
         NSApp.activate()
         panel.begin { [self] reply in
             guard reply == .OK, let url = panel.url, url.standardizedFileURL.path == Self.folder.standardizedFileURL.path else { return done(false) }

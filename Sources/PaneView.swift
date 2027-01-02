@@ -22,7 +22,7 @@ struct PaneView: View {
                 let b = PaneMap.settings(pane.rows), over = pane.pointer.map(b.contains) ?? false
                 Image(systemName: "slider.horizontal.3").font(.system(size: 14, weight: .medium)).frame(width: b.width, height: b.height)
                     .background(Circle().fill(.white.opacity(over ? 0.24 : 0.12))).position(x: b.midX, y: b.midY)
-                    .accessibilityElement().accessibilityLabel("Settings").accessibilityAddTraits(.isButton)
+                    .accessibilityElement().accessibilityLabel(L("Settings")).accessibilityAddTraits(.isButton)
                 IconName(deck: deck)
                 if let held = deck.tray.beads.first(where: { $0.id == deck.tray.held }) { BeadView(bead: held, tray: deck.tray) }
             }
@@ -64,10 +64,14 @@ private func small(_ s: String) -> some View { Text(s).font(.system(size: 11.5, 
 // MARK: - Words the tiles share
 
 @MainActor private enum Say {
-    static func memory(_ v: Vitals) -> String { v.pressure >= 4 ? "Full" : v.pressure >= 2 ? "Tight" : "Fine" }
-    static func cpu(_ v: Vitals) -> String { v.load < 0.35 ? "Calm" : v.load < 0.7 ? "Busy" : "Flat out" }
-    static func used(_ v: Vitals) -> String { "\(gb(v.memory.used, Vitals.gib)) of \(Int(v.memory.total / Vitals.gib)) GB" }
-    static func disk(_ v: Vitals) -> String { let t = v.diskTotal / 1e9, f = v.diskFree / 1e9; return "\(t > 0 && f / t < 0.1 ? "Getting low: " : "")\(Int((t - f).rounded())) of \(Int(t.rounded())) GB used" }
+    static func memory(_ v: Vitals) -> String { v.pressure >= 4 ? L("Full") : v.pressure >= 2 ? L("Tight") : L("Fine") }
+    static func cpu(_ v: Vitals) -> String { v.load < 0.35 ? L("Calm") : v.load < 0.7 ? L("Busy") : L("Flat out") }
+    static func used(_ v: Vitals) -> String { L("%@ of %d GB", gb(v.memory.used, Vitals.gib), Int(v.memory.total / Vitals.gib)) }
+    static func disk(_ v: Vitals) -> String {
+        let t = v.diskTotal / 1e9, f = v.diskFree / 1e9
+        let usedGB = Int((t - f).rounded()), totalGB = Int(t.rounded())
+        return t > 0 && f / t < 0.1 ? L("Getting low: %d of %d GB used", usedGB, totalGB) : L("%d of %d GB used", usedGB, totalGB)
+    }
 }
 
 // MARK: - A tile in its three forms: at rest, opened, and folded into the dock
@@ -101,7 +105,7 @@ private struct Tile: View {
         case .memory: Say.memory(v)
         case .cpu: Say.cpu(v)
         case .network: NetworkFace.answer(v).0
-        case .access: "\(deck.access.clients.count) apps"
+        case .access: L("%d apps", deck.access.clients.count)
         }
     }
     private var chip: some View {
@@ -130,11 +134,11 @@ private struct Small: View {
                 }
                 .padding(.horizontal, 11).padding(.top, 13)
             case .cpu:
-                VStack(alignment: .leading, spacing: 1) { big(Say.cpu(v), 28); small("\(Int((v.load * 100 * t).rounded()))% in use\(v.warmth == nil ? "" : ", warm")"); Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 1) { big(Say.cpu(v), 28); small(v.warmth == nil ? L("%d%% in use", Int((v.load * 100 * t).rounded())) : L("%d%% in use, warm", Int((v.load * 100 * t).rounded()))); Spacer(minLength: 0)
                     Ticks(value: v.load, count: 28, reveal: t, colour: .white).frame(height: 8) }.padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 11)
             case .storage:
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .firstTextBaseline, spacing: 5) { big("\(Int((v.diskFree / 1e9 * t).rounded()))", 28).monospacedDigit(); Text("GB free").font(.system(size: 12.5, weight: .medium)) }
+                    HStack(alignment: .firstTextBaseline, spacing: 5) { big("\(Int((v.diskFree / 1e9 * t).rounded()))", 28).monospacedDigit(); Text(L("GB free")).font(.system(size: 12.5, weight: .medium)) }
                     Spacer(minLength: 0)
                     Dots(vitals: v, reveal: t, count: 88, pointer: nil).frame(height: 24)
                 }.padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 11)
@@ -148,20 +152,20 @@ private struct Small: View {
                 let new = deck.access.fresh
                 HStack(spacing: 8) {
                     HStack(spacing: -7) { ForEach(Posts.shown(deck.access).prefix(3)) { c in if let p = c.path { Image(nsImage: Pictures.of(p)).resizable().frame(width: 23, height: 23) } } }
-                    Text(new.isEmpty ? AccessFace.count(deck.access.clients.count) : "\(new[0].name) is new").font(.system(size: 12.5, weight: .medium)).lineLimit(1).minimumScaleFactor(0.85).foregroundStyle(new.isEmpty ? .white : Tone.ember)
+                    Text(new.isEmpty ? AccessFace.count(deck.access.clients.count) : L("%@ is new", new[0].name)).font(.system(size: 12.5, weight: .medium)).lineLimit(1).minimumScaleFactor(0.85).foregroundStyle(new.isEmpty ? .white : Tone.ember)
                     Spacer(minLength: 0)
                 }.padding(.horizontal, 12).frame(maxHeight: .infinity)
             }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
-    private var now: String { if case .online = deck.vitals.reach { return "\(NetworkFace.speed(deck.vitals.down)) down" }; return deck.vitals.reach == .checking ? "One moment" : "Click to see why" }
+    private var now: String { if case .online = deck.vitals.reach { return L("%@ down", NetworkFace.speed(deck.vitals.down)) }; return deck.vitals.reach == .checking ? L("One moment") : L("Click to see why") }
     private var icons: some View {
         let tray = deck.tray
         return ZStack(alignment: .topLeading) {
             Color.clear
             ForEach(tray.beads) { if $0.id != tray.held { BeadView(bead: $0, tray: tray) } }.offset(x: -PaneMap.pad, y: -PaneMap.pad)
-            if tray.beads.isEmpty { small("No icons tucked away").position(x: PaneMap.inner / 2, y: PaneMap.iconsHeight(deck.pane.rows) / 2) }
+            if tray.beads.isEmpty { small(L("No icons tucked away")).position(x: PaneMap.inner / 2, y: PaneMap.iconsHeight(deck.pane.rows) / 2) }
         }
     }
 }
@@ -172,8 +176,8 @@ private struct IconName: View {
     @State private var wide: CGFloat = 0
     var body: some View {
         let tray = deck.tray, b = tray.beads.first { $0.id == (tray.held ?? tray.focus) }
-        let text = tray.overBar ? "Let go to keep it in the menu bar" : tray.held != nil ? nil : b.map { b in b.detail.map { "\(b.name), \($0)" } ?? b.name }
-            ?? (tray.query.isEmpty ? nil : tray.shown.isEmpty ? "No icon called “\(tray.query)”" : tray.query)
+        let text = tray.overBar ? L("Let go to keep it in the menu bar") : tray.held != nil ? nil : b.map { b in b.detail.map { "\(b.name), \($0)" } ?? b.name }
+            ?? (tray.query.isEmpty ? nil : tray.shown.isEmpty ? L("No icon called “%@”", tray.query) : tray.query)
         if let text {
             let low = b.map { $0.target.y + 31 } ?? PaneMap.pad + PaneMap.iconsHeight(deck.pane.rows) + 4
             let x = tray.overBar ? PaneMap.width / 2 : b?.target.x ?? PaneMap.width / 2
@@ -196,7 +200,7 @@ private struct Full: View {
         ZStack(alignment: .topLeading) {
             Color.clear
             Text(suit.name).font(.system(size: 14, weight: .semibold)).offset(x: 16, y: 13)
-            tool("arrow.up.right", PaneMap.source, q, "Open \(suit.name) in macOS"); tool("xmark", PaneMap.back, q, "Back")
+            tool("arrow.up.right", PaneMap.source, q, L("Open %@ in macOS", suit.name)); tool("xmark", PaneMap.back, q, L("Back"))
             switch suit {
             case .memory: memory(v, q)
             case .cpu: cpu(v, q)
@@ -247,38 +251,39 @@ private struct Full: View {
         VStack(alignment: .leading, spacing: 2) {
             big(Say.memory(v), 42)
             Text(Say.used(v)).font(.system(size: 13, weight: .medium)).monospacedDigit()
-            if v.pressure >= 2 { small(v.pressure >= 4 ? "Quit something big" : "Getting crowded") }
+            if v.pressure >= 2 { small(v.pressure >= 4 ? L("Quit something big") : L("Getting crowded")) }
         }.frame(width: 140, alignment: .leading).position(x: 222, y: 97)
         rows(v.biggest, q) { "\(gb($0.amount, Vitals.gib)) GB" }
     }
     @ViewBuilder private func cpu(_ v: Vitals, _ q: CGPoint?) -> some View {
-        answer(Say.cpu(v), nil, "\(Int((v.load * 100 * min(1, reveal)).rounded()))% in use\(v.warmth.map { ", \($0)" } ?? "")")
+        let pct = Int((v.load * 100 * min(1, reveal)).rounded())
+        answer(Say.cpu(v), nil, v.warmth.map { L("%d%% in use, %@", pct, $0) } ?? L("%d%% in use", pct))
         rows(v.busiest, q, { $0.amount < 0.095 ? String(format: "%.1f%%", $0.amount * 100) : "\(Int(($0.amount * 100).rounded()))%" }, ticks: true)
     }
     @ViewBuilder private func storage(_ v: Vitals, _ q: CGPoint?) -> some View {
-        answer("\(Int((v.diskFree / 1e9 * min(1, reveal)).rounded()))", "GB free", Say.disk(v))
+        answer("\(Int((v.diskFree / 1e9 * min(1, reveal)).rounded()))", L("GB free"), Say.disk(v))
         Dots(vitals: v, reveal: reveal, count: nil, pointer: q.map { CGPoint(x: $0.x - 16, y: $0.y - 110) }).frame(width: 276, height: 127).offset(x: 16, y: 110)
     }
     @ViewBuilder private func network(_ v: Vitals, _ q: CGPoint?) -> some View {
         let a = NetworkFace.answer(v), ok = v.reach != .unplugged && v.reach != .stuck, list = Rows.list(.network, v)
         let line = q.flatMap { $0.y > 101 && $0.y < 146 && $0.x > 16 && $0.x < 292 ? min(Vitals.span - 1, Int(($0.x - 16) / 276 * CGFloat(Vitals.span))) : nil }
         if v.testing || (v.fresh && line == nil), let m = v.testing ? v.down * 8 / 1e6 : v.speed?.mbps {
-            answer(m < 9.95 ? String(format: "%.1f", m) : "\(Int(m.rounded()))", "Mbps", v.testing ? "Testing your download speed" : NetworkFace.meaning(m))
+            answer(m < 9.95 ? String(format: "%.1f", m) : "\(Int(m.rounded()))", "Mbps", v.testing ? L("Testing your download speed") : NetworkFace.meaning(m))
         } else {
-            answer(a.0, nil, line.map { "\((Vitals.span - 1 - $0) * Int(Vitals.beat)) s ago: \(NetworkFace.speed(v.downs[$0])) down, \(NetworkFace.speed(v.ups[$0])) up" } ?? a.1)
+            answer(a.0, nil, line.map { L("%d s ago: %@ down, %@ up", (Vitals.span - 1 - $0) * Int(Vitals.beat), NetworkFace.speed(v.downs[$0]), NetworkFace.speed(v.ups[$0])) } ?? a.1)
         }
         Lines(vitals: v, gauges: deck.gauges, reveal: reveal, count: Vitals.span, over: line).frame(width: 276, height: 40).offset(x: 16, y: 104)
         rows(list, q) { NetworkFace.speed($0.amount) }
-        if list.isEmpty { small(ok ? "No app is using it right now" : " ").position(x: 154, y: 174) }
-        pill(q, ok && !v.testing) { Label(v.testing ? "Testing" : v.fresh ? "Test again" : "Test my speed", systemImage: "gauge.with.dots.needle.67percent").opacity(ok ? 1 : 0.5) }
+        if list.isEmpty { small(ok ? L("No app is using it right now") : " ").position(x: 154, y: 174) }
+        pill(q, ok && !v.testing) { Label(v.testing ? L("Testing") : v.fresh ? L("Test again") : L("Test my speed"), systemImage: "gauge.with.dots.needle.67percent").opacity(ok ? 1 : 0.5) }
     }
     @ViewBuilder private func access(_ q: CGPoint?) -> some View {
         let a = deck.access, list = Posts.shown(a), over = q.flatMap { Posts.at($0, list.count, in: PaneMap.posts) }, new = a.fresh
         if let over { answer(list[over].name, nil, AccessFace.story(list[over])) }
-        else { answer("\(new.isEmpty ? a.clients.count : new.count)", new.isEmpty ? a.clients.count == 1 ? "app" : "apps" : new.count == 1 ? "new app" : "new apps",
-                      !new.isEmpty ? "\(new[0].name) got access" : a.clients.isEmpty ? "No app is reaching into others" : a.quiet ? "A new app brings the alert back" : "Can control your Mac") }
+        else { answer("\(new.isEmpty ? a.clients.count : new.count)", new.isEmpty ? (a.clients.count == 1 ? L("app") : L("apps")) : (new.count == 1 ? L("new app") : L("new apps")),
+                      !new.isEmpty ? L("%@ got access", new[0].name) : a.clients.isEmpty ? L("No app is reaching into others") : a.quiet ? L("A new app brings the alert back") : L("Can control your Mac")) }
         PostsView(access: a, field: PaneMap.posts, reveal: reveal, over: over, ink: .white)
-        pill(q) { HStack { Text("Hide access alert"); Spacer(); Knob(on: a.quiet, tint: Tone.ember, dot: .white).opacity(a.working ? 0.5 : 1) }.padding(.leading, 18).padding(.trailing, 8) }
+        pill(q) { HStack { Text(L("Hide access alert")); Spacer(); Knob(on: a.quiet, tint: Tone.ember, dot: .white).opacity(a.working ? 0.5 : 1) }.padding(.leading, 18).padding(.trailing, 8) }
     }
 }
 

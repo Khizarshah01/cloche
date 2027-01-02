@@ -141,15 +141,15 @@ private struct IconsFace: View {
                 if let b = subject {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(b.name).font(.system(size: 34, weight: .regular)).tracking(-1.1).lineLimit(2).minimumScaleFactor(0.6)
-                        Note(text: tray.overBar ? "Let go to keep it in the menu bar" : tray.held != nil ? "Drag it up to the menu bar, or reorder" : b.detail ?? "Click to open")
+                        Note(text: tray.overBar ? L("Let go to keep it in the menu bar") : tray.held != nil ? L("Drag it up to the menu bar, or reorder") : b.detail ?? L("Click to open"))
                     }
                 } else if !tray.query.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(tray.query).font(.system(size: 34, weight: .regular)).tracking(-1.1).lineLimit(1)
-                        Note(text: "No icon with that name")
+                        Note(text: L("No icon with that name"))
                     }
                 } else {
-                    Figure(value: "\(Int((CGFloat(tray.beads.count) * min(1, card.reveal * 1.02)).rounded()))", unit: tray.beads.count == 1 ? "icon" : "icons")
+                    Figure(value: "\(Int((CGFloat(tray.beads.count) * min(1, card.reveal * 1.02)).rounded()))", unit: tray.beads.count == 1 ? L("icon") : L("icons"))
                 }
             }
             .frame(width: 236, height: 98, alignment: .bottomLeading)
@@ -185,8 +185,10 @@ private struct StorageFace: View {
         ZStack(alignment: .topLeading) {
             Head(suit: .storage)
             VStack(alignment: .leading, spacing: 0) {
-                Figure(value: free * card.reveal < 9.95 && card.reveal >= 1 ? String(format: "%.1f", free) : "\(Int((free * card.reveal).rounded()))", unit: "GB free")
-                Note(text: over ? "Each dot is \(step == 1 ? "1 gigabyte" : "\(Int(step)) gigabytes")" : "\(total > 0 && free / total < 0.1 ? "Getting low: " : "")\(Int((total - free).rounded())) of \(Int(total.rounded())) GB used").offset(x: 3, y: -7)
+                Figure(value: free * card.reveal < 9.95 && card.reveal >= 1 ? String(format: "%.1f", free) : "\(Int((free * card.reveal).rounded()))", unit: L("GB free"))
+                let usedGB = Int((total - free).rounded()), totalGB = Int(total.rounded())
+                let diskNote = total > 0 && free / total < 0.1 ? L("Getting low: %d of %d GB used", usedGB, totalGB) : L("%d of %d GB used", usedGB, totalGB)
+                Note(text: over ? (step == 1 ? L("Each dot is 1 gigabyte") : L("Each dot is %d gigabytes", Int(step))) : diskNote).offset(x: 3, y: -7)
             }
             .offset(x: 25, y: 48)
             Canvas { ctx, _ in
@@ -244,8 +246,8 @@ private struct MemoryFace: View {
                 }
             }
             VStack(spacing: 1) {
-                Text(vitals.pressure >= 4 ? "Full" : vitals.pressure >= 2 ? "Tight" : "Fine").font(.system(size: 33, weight: .light)).tracking(-1.3)
-                Text("\(gb(m.used, gib)) of \(Int(m.total / gib)) GB").font(.system(size: 12, weight: .medium)).monospacedDigit().opacity(0.8)
+                Text(vitals.pressure >= 4 ? L("Full") : vitals.pressure >= 2 ? L("Tight") : L("Fine")).font(.system(size: 33, weight: .light)).tracking(-1.3)
+                Text(L("%@ of %d GB", gb(m.used, gib), Int(m.total / gib))).font(.system(size: 12, weight: .medium)).monospacedDigit().opacity(0.8)
             }
             .fixedSize().position(Self.hub)
             if let over { RowGlow(suit: .memory, i: over) }
@@ -269,7 +271,8 @@ private struct CPUFace: View {
         let most = (list.map(\.amount).max() ?? 0) * 100, step = [1.0, 2, 3].first { most / $0 <= 40 } ?? 3
         ZStack(alignment: .topLeading) {
             Head(suit: .cpu)
-            Answer(word: load < 0.35 ? "Calm" : load < 0.7 ? "Busy" : "Flat out", note: "\(Int((load * 100 * card.reveal).rounded()))% in use\(vitals.warmth.map { ", \($0)" } ?? "")")
+            let pct = Int((load * 100 * card.reveal).rounded())
+            Answer(word: load < 0.35 ? L("Calm") : load < 0.7 ? L("Busy") : L("Flat out"), note: vitals.warmth.map { L("%d%% in use, %@", pct, $0) } ?? L("%d%% in use", pct))
             if let over { RowGlow(suit: .cpu, i: over) }
             ForEach(Array(list.enumerated()), id: \.element.id) { i, h in
                 let b = Rows.rect(.cpu, i)
@@ -301,17 +304,17 @@ struct NetworkFace: View {
     static func speed(_ v: Double) -> String {
         v >= 999_500 ? (v >= 99.5e6 ? "\(Int(v / 1e6)) MB/s" : String(format: "%.1f MB/s", v / 1e6)) : "\(Int((v / 1000).rounded())) KB/s"
     }
-    private static func link(_ vitals: Vitals) -> String { vitals.signal.map { $0 >= -60 ? "strong Wi-Fi" : $0 >= -70 ? "fair Wi-Fi" : "weak Wi-Fi" } ?? "by cable" }
+    private static func link(_ vitals: Vitals) -> String { vitals.signal.map { $0 >= -60 ? L("Strong Wi-Fi") : $0 >= -70 ? L("Fair Wi-Fi") : L("Weak Wi-Fi") } ?? L("By cable") }
     static func answer(_ vitals: Vitals) -> (String, String) {
         let link = link(vitals)
         return switch vitals.reach {
-        case .checking: ("Checking", link.prefix(1).uppercased() + link.dropFirst())
-        case .online: ("Online", (vitals.signal ?? 0) < -70 ? "Weak Wi-Fi: move closer to the router" : link.prefix(1).uppercased() + link.dropFirst())
-        case .stuck: ("No internet", vitals.signal == nil ? "The cable works; the trouble is beyond it" : "Wi-Fi works; the trouble is beyond it")
-        case .unplugged: ("Offline", "Not connected to any network")
+        case .checking: (L("Checking"), link)
+        case .online: (L("Online"), (vitals.signal ?? 0) < -70 ? L("Weak Wi-Fi: move closer to the router") : link)
+        case .stuck: (L("No internet"), vitals.signal == nil ? L("The cable works; the trouble is beyond it") : L("Wi-Fi works; the trouble is beyond it"))
+        case .unplugged: (L("Offline"), L("Not connected to any network"))
         }
     }
-    static func meaning(_ m: Double) -> String { m >= 100 ? "Fast, even for big downloads" : m >= 25 ? "Good for 4K and video calls" : m >= 8 ? "Good for calls and HD video" : "Slow: expect some waiting" }
+    static func meaning(_ m: Double) -> String { m >= 100 ? L("Fast, even for big downloads") : m >= 25 ? L("Good for 4K and video calls") : m >= 8 ? L("Good for calls and HD video") : L("Slow: expect some waiting") }
 
     var body: some View {
         let answer = Self.answer(vitals), n = Vitals.span, pitch = 236 / CGFloat(n), list = Rows.list(.network, vitals), online = vitals.reach != .unplugged && vitals.reach != .stuck
@@ -323,11 +326,11 @@ struct NetworkFace: View {
             if vitals.testing || (vitals.fresh && line == nil), let shown = vitals.testing ? vitals.down * 8 / 1e6 : vitals.speed?.mbps {
                 VStack(alignment: .leading, spacing: 0) {
                     Figure(value: shown < 9.95 ? String(format: "%.1f", shown) : "\(Int(shown.rounded()))", unit: "Mbps")
-                    Note(text: vitals.testing ? "Testing your download speed" : Self.meaning(shown)).offset(x: 3, y: -7)
+                    Note(text: vitals.testing ? L("Testing your download speed") : Self.meaning(shown)).offset(x: 3, y: -7)
                 }
                 .offset(x: 25, y: 48)
             } else {
-                Answer(word: answer.0, note: line.map { "\((n - 1 - $0) * Int(Vitals.beat)) s ago: \(Self.speed(vitals.downs[$0])) down, \(Self.speed(vitals.ups[$0])) up" } ?? answer.1)
+                Answer(word: answer.0, note: line.map { L("%d s ago: %@ down, %@ up", (n - 1 - $0) * Int(Vitals.beat), Self.speed(vitals.downs[$0]), Self.speed(vitals.ups[$0])) } ?? answer.1)
             }
             Canvas { ctx, _ in
                 let most = max(30_000, vitals.downs.max() ?? 0, vitals.ups.max() ?? 0)
@@ -345,10 +348,10 @@ struct NetworkFace: View {
                 let b = Rows.rect(.network, i)
                 AppLine(hog: h, amount: Self.speed(h.amount), over: over == i).frame(width: b.width - 24).position(x: b.midX, y: b.midY).opacity(card.reveal)
             }
-            if list.isEmpty { Note(text: online ? "No app is using it right now" : " ").position(x: 144, y: Rows.rect(.network, 0).maxY) }
+            if list.isEmpty { Note(text: online ? L("No app is using it right now") : " ").position(x: 144, y: Rows.rect(.network, 0).maxY) }
             HStack(spacing: 7) {
                 Image(systemName: "gauge.with.dots.needle.67percent").font(.system(size: 14, weight: .semibold))
-                Text(vitals.testing ? "Testing" : vitals.fresh ? "Test again" : "Test my speed").font(.system(size: 13.5, weight: .semibold)).monospacedDigit()
+                Text(vitals.testing ? L("Testing") : vitals.fresh ? L("Test again") : L("Test my speed")).font(.system(size: 13.5, weight: .semibold)).monospacedDigit()
             }
             .foregroundStyle(Tone.citron)
             .frame(width: Rows.speed.width, height: Rows.speed.height)
@@ -381,12 +384,12 @@ struct AccessFace: View {
     let card: Card
     let access: Access
 
-    private static func ago(_ s: Double) -> String { s < 90 ? "now" : s < 5400 ? "\(Int((s / 60).rounded())) min ago" : "\(Int((s / 3600).rounded())) h ago" }
-    static func count(_ n: Int) -> String { n == 0 ? "No app controls your Mac" : n == 1 ? "1 app can control your Mac" : "\(n) apps can control your Mac" }
+    private static func ago(_ s: Double) -> String { s < 90 ? L("now") : s < 5400 ? L("%d min ago", Int((s / 60).rounded())) : L("%d h ago", Int((s / 3600).rounded())) }
+    static func count(_ n: Int) -> String { n == 0 ? L("No app controls your Mac") : n == 1 ? L("1 app can control your Mac") : L("%d apps can control your Mac", n) }
     static func story(_ c: Access.Client) -> String {
-        if c.listens { return "Follows your keyboard and mouse" }
-        guard let first = c.reached.first else { return "Has access, \(ago(c.last))" }
-        return "Reached \(first)\(c.reached.count > 1 ? " +\(c.reached.count - 1)" : ""), \(ago(c.last))"
+        if c.listens { return L("Follows your keyboard and mouse") }
+        guard let first = c.reached.first else { return L("Has access, %@", ago(c.last)) }
+        return c.reached.count > 1 ? L("Reached %@ +%d, %@", first, c.reached.count - 1, ago(c.last)) : L("Reached %@, %@", first, ago(c.last))
     }
 
     var body: some View {
@@ -402,14 +405,14 @@ struct AccessFace: View {
                 .frame(width: 236, height: 98, alignment: .bottomLeading).offset(x: 26, y: 52)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
-                    Figure(value: "\(Int((CGFloat(new.isEmpty ? access.clients.count : new.count) * min(1, card.reveal * 1.02)).rounded()))", unit: new.isEmpty ? access.clients.count == 1 ? "app" : "apps" : new.count == 1 ? "new app" : "new apps")
-                    Note(text: !new.isEmpty ? "\(new[0].name) got access"   : access.clients.isEmpty ? "No app is reaching into others" : access.quiet ? "A new app brings the alert back" : "Can control your Mac").frame(width: 236, alignment: .leading).offset(x: 3, y: -7)
+                    Figure(value: "\(Int((CGFloat(new.isEmpty ? access.clients.count : new.count) * min(1, card.reveal * 1.02)).rounded()))", unit: new.isEmpty ? (access.clients.count == 1 ? L("app") : L("apps")) : (new.count == 1 ? L("new app") : L("new apps")))
+                    Note(text: !new.isEmpty ? L("%@ got access", new[0].name) : access.clients.isEmpty ? L("No app is reaching into others") : access.quiet ? L("A new app brings the alert back") : L("Can control your Mac")).frame(width: 236, alignment: .leading).offset(x: 3, y: -7)
                 }
                 .offset(x: 25, y: 48)
             }
             PostsView(access: access, field: Posts.field, reveal: card.reveal, over: over, ink: Tone.ink)
             HStack {
-                Text("Hide access alert").font(.system(size: 13.5, weight: .semibold))
+                Text(L("Hide access alert")).font(.system(size: 13.5, weight: .semibold))
                 Spacer()
                 Knob(on: access.quiet).opacity(access.working ? 0.5 : 1)
             }

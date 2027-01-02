@@ -26,7 +26,7 @@ final class Vitals {
     private(set) var load = 0.0          // all cores, evened out over the last few seconds
     private(set) var heat = ProcessInfo.ThermalState.nominal
     /// Only worth a word when it isn't fine.
-    var warmth: String? { switch heat { case .nominal: nil; case .fair: "getting warm"; case .serious: "hot and slowed down"; default: "too hot, slowed down" } }
+    var warmth: String? { switch heat { case .nominal: nil; case .fair: L("getting warm"); case .serious: L("hot and slowed down"); default: L("too hot, slowed down") } }
     private(set) var pressure = 1        // macOS's own verdict on memory: 1 fine, 2 tight, 4 full
     private(set) var down = 0.0
     private(set) var up = 0.0
@@ -286,7 +286,7 @@ private final class Reader: @unchecked Sendable {
     }
     private func top(_ d: [String: Double], rest: Double = 0, over least: Double) -> [Vitals.Hog] {
         var all = d.map { Vitals.Hog(name: (($0.key as NSString).lastPathComponent as NSString).deletingPathExtension, path: $0.key, amount: $0.value) }
-        all.append(.init(name: "macOS and the rest", path: nil, amount: rest))
+        all.append(.init(name: L("macOS and the rest"), path: nil, amount: rest))
         return Array(all.filter { $0.amount >= least }.sorted { $0.amount > $1.amount }.prefix(3))
     }
 

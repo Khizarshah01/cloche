@@ -206,8 +206,8 @@ enum Pill {
         let p = NSOpenPanel(), only = OnlyFile()
         p.delegate = only; p.directoryURL = file
         p.canChooseFiles = true; p.canChooseDirectories = false; p.allowsMultipleSelection = false; p.showsHiddenFiles = true
-        p.prompt = "Allow"
-        p.message = "To hide macOS’s access alert for these \(count) apps, select “com.apple.universalaccess.plist” and click Allow. A new app will still bring the alert back."
+        p.prompt = L("Allow")
+        p.message = L("To hide macOS’s access alert for these %d apps, select “com.apple.universalaccess.plist” and click Allow. A new app will still bring the alert back.", count)
         NSApp.activate()
         p.begin { r in
             withExtendedLifetime(only) {}

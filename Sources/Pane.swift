@@ -4,8 +4,8 @@ import Observation
 enum Style: String, CaseIterable, Identifiable {
     case deck, pane
     var id: String { rawValue }
-    var name: String { self == .deck ? "Deck" : "Pane" }
-    var line: String { self == .deck ? "One card at a time" : "Everything at once, on glass" }
+    var name: String { self == .deck ? L("Deck") : L("Pane") }
+    var line: String { self == .deck ? L("One card at a time") : L("Everything at once, on glass") }
     static var saved: Style { UserDefaults.standard.string(forKey: "style").flatMap(Style.init) ?? .deck }
 }
 
