@@ -33,7 +33,23 @@
 "Play a note as the pointer crosses each icon" = "指针划过每个图标时播放提示音";
 "Open from anywhere" = "全局快捷键";
 "Cloche %@" = "Cloche %@";
-"Updates" = "检查更新";
+"Check for Updates…" = "检查更新…";
+"Update to %@…" = "更新至 %@…";
+"Relaunch to Install %@…" = "重新启动以安装 %@…";
+"Automatically check for updates" = "自动检查更新";
+"Download and install on quit" = "自动下载，退出时安装";
+"Download updates in the background and install them when you quit Cloche." = "在后台下载更新，并在退出 Cloche 时安装。";
+"Cloche %@ is up to date." = "Cloche %@ 已是最新版本。";
+"Couldn’t check for updates" = "无法检查更新";
+"Cloche %@ is available" = "Cloche %@ 已发布";
+"Cloche %@ is ready to install" = "Cloche %@ 已准备好安装";
+"You have Cloche %@." = "当前版本为 Cloche %@。";
+"You have Cloche %@. The update will install when you quit." = "当前版本为 Cloche %@。退出 Cloche 时将自动安装更新。";
+"View Release" = "查看发布页";
+"Install and Relaunch" = "安装并重新启动";
+"Relaunch Now" = "立即重新启动";
+"Install on Quit" = "退出时安装";
+"Later" = "稍后";
 "Contact" = "问题反馈";
 "Remove Cloche…" = "卸载 Cloche…";
 

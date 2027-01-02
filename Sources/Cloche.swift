@@ -11,6 +11,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
     @ObservationIgnored let plink = Plink()
     @ObservationIgnored let vitals = Vitals()
     @ObservationIgnored let access = Access()
+    @ObservationIgnored let updates = Updates()
     @ObservationIgnored private var pillWatch: Timer?
     @ObservationIgnored private var window: NSWindow?
     @ObservationIgnored private var extras: [String: Extra] = [:]
@@ -84,6 +85,9 @@ final class Cloche: NSObject, NSApplicationDelegate {
         home = Home { [weak self] in guard let self else { return }; _ = putBack(); NSApp.terminate(nil) }
         #endif
         checkAccess()
+        #if SPARKLE
+        updates.start()
+        #endif
         icon.set(level: ready ? 0.6 : 0.15)
         if !ready { showWindow() }
     }
@@ -534,7 +538,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
 
     private func showMenu() {
         panel.dismiss()
-        let menu = NSMenu()
+        let menu = NSMenu(); menu.autoenablesItems = false
         if ready {
             menu.addItem(Act(unfolded ? L("Gather Icons") : L("Show All Icons")) { [weak self] in
                 guard let self else { return }
@@ -546,6 +550,9 @@ final class Cloche: NSObject, NSApplicationDelegate {
             })
         }
         menu.addItem(Act(ready ? L("Settings…") : L("Finish Setup…")) { [weak self] in self?.showWindow() })
+        let update = Act(updates.title) { [weak self] in self?.updates.check() }
+        update.isEnabled = updates.canCheck
+        menu.addItem(update)
         menu.addItem(.separator())
         menu.addItem(Act(L("Quit Cloche")) { NSApp.terminate(nil) })
         guard let b = icon.item.button else { return }
