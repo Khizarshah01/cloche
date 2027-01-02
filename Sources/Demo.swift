@@ -143,7 +143,7 @@ import SwiftUI
         click(deck.global(CGPoint(x: 150, y: 90), deck[.cpu])); ok("click CPU in the hand", went.last == .cpu)
         click(deck.global(CGPoint(x: 150, y: 193), deck[.cpu])); ok("click an app in the hand", apps == ["\(Suit.cpu.name) " + (deck.vitals.busiest.first?.name ?? "?")])
         key(53, "\u{1b}"); ok("escape stacks them", !deck.isSpread && deck.isOpen); await wait(0.6)
-        for i in [4, 2, 5, 0, 3, 1] { click(CGPoint(x: deck.tabX(i), y: deck.tabsY)); await wait(0.75); ok("tab \(i + 1)", deck.front.rawValue == i) }
+        for i in [4, 2, 5, 0, 3, 1] where i < Suit.count { click(CGPoint(x: deck.tabX(i), y: deck.tabsY)); await wait(0.75); ok("tab \(i + 1)", deck.front.rawValue == i) }
         click(at(300, 190)); await wait(0.4); ok("click a peeking edge", deck.front != .storage); await wait(0.4)
         key(20, "3"); await wait(0.7); ok("key 3 shows Memory", deck.front == .memory); key(36, "\r"); ok("return opens it", went.last == .memory)
         click(at(140, 253)); ok("click the biggest app", apps.last == "\(Suit.memory.name) " + (deck.vitals.biggest.first?.name ?? "?")); let n = went.count
@@ -152,14 +152,17 @@ import SwiftUI
         key(124, ""); await wait(0.6); ok("right arrow", deck.front == .cpu); key(123, ""); await wait(0.6); ok("left arrow", deck.front == .memory)
         key(49, " "); ok("space lays out", deck.isSpread); key(49, " "); ok("space stacks", !deck.isSpread); await wait(0.6)
         key(18, "1"); await wait(0.7); key(125, ""); ok("down arrow enters the icons", deck.tray.focus != nil); key(36, "\r"); ok("return opens an icon", picked.count == 2)
-        for _ in 0..<12 { deck.flip(); await wait(0.02) }; await wait(1); ok("fast flipping settles", deck.cards.allSatisfy { abs($0.pos.x - deck.rest.x) < 92 } && deck.front == .icons)
+        for _ in 0..<Suit.count * 2 { deck.flip(); await wait(0.02) }; await wait(1); ok("fast flipping settles", deck.cards.allSatisfy { abs($0.pos.x - deck.rest.x) < 92 } && deck.front == .icons)
         var met: [String] = [], quiets = 0; panel.onClient = { c, _ in met.append(c.id) }; panel.onQuiet = { quiets += 1 }
-        key(22, "6"); await wait(0.9); ok("key 6 shows Access", deck.front == .access)
+        key(22, "6"); await wait(0.9)
+        if Suit.hasAccess {
+        ok("key 6 shows Access", deck.front == .access)
         deck.access.pretend(someApps, known: Set(someApps.map(\.id)), quiet: false); await wait(0.2)
         let posts = Posts.shown(deck.access), q = Posts.center(1, posts.count), m = went.count
         click(at(q.x, q.y)); ok("click an app with access", met == [posts[1].id])
         click(at(144, 305)); ok("capsule switch", quiets == 1 && went.count == m)
         click(at(140, 80)); ok("click the card opens its settings", went.last == .access)
+        } else { ok("there is no sixth card", deck.front == .icons) }
         await drag(at(140, 40), at(142, -90)); ok("push up closes", !deck.isOpen); await wait(0.8); ok("window is gone", !panel.isVisible)
         print(bad == 0 ? "ALL MOVES PASSED" : "\(bad) FAILED")
     }
@@ -203,20 +206,22 @@ import SwiftUI
         await drag(on(b[0].target.x, b[0].target.y), on(b[1].target.x, b[1].target.y)); ok("drag reorders icons", deck.tray.beads[1].id == b[0].id); await wait(0.3)
         let t = deck.tray.beads[1].target; await drag(on(t.x, t.y), CGPoint(x: on(t.x, 0).x, y: deck.top - 6)); ok("drag to the bar keeps it there", kept == [b[0].id]); await wait(0.3)
         let g = PaneMap.settings(p.rows); click(g.midX, g.midY); ok("settings button", settings == 1)
-        for s in [Suit.memory, .cpu, .storage, .network, .access] { tile(s); ok("\(s.name) opens", p.focus == s); await wait(0.5); inside(PaneMap.back); ok("\(s.name) folds back", p.focus == nil && went.isEmpty); await wait(0.3) }
+        for s in PaneMap.ring { tile(s); ok("\(s.name) opens", p.focus == s); await wait(0.5); inside(PaneMap.back); ok("\(s.name) folds back", p.focus == nil && went.isEmpty); await wait(0.3) }
         tile(.cpu); await wait(0.6); tile(.memory); ok("a dock chip swaps to its tile", p.focus == .memory); await wait(1.1)
         ok("tiles land where they belong", p.tiles.allSatisfy { $0.frame == PaneMap.place($0.suit, focus: p.focus, rows: p.rows).0 })
         inside(PaneMap.row(.memory, 0)); ok("click the biggest app", apps == ["\(Suit.memory.name) " + (deck.vitals.biggest.first?.name ?? "?")])
         inside(PaneMap.source); ok("the arrow goes to the source", went == [.memory])
         tile(.cpu); await wait(0.5); inside(PaneMap.row(.cpu, 0)); ok("click a busy app", apps.count == 2)
         tile(.network); await wait(0.5); inside(PaneMap.button); ok("speed button", speeds == 1)
+        if Suit.hasAccess {
         tile(.access); await wait(0.5); inside(PaneMap.button); ok("capsule switch", quiets == 1)
         let l = Posts.shown(deck.access), c = Posts.center(1, l.count, in: PaneMap.posts); click(PaneMap.pad + c.x, PaneMap.top(p.rows) + c.y); ok("click an app with access", met == [l[1].id])
+        }
         tile(.storage); await wait(0.5); click(180, PaneMap.top(p.rows) + 200); ok("storage goes to its settings", went.last == .storage)
         key(53, "\u{1b}"); ok("escape folds", p.focus == nil && deck.isOpen); key(20, "3"); ok("key 3 opens Memory", p.focus == .memory); key(36, "\r"); ok("return goes to the source", went.last == .memory)
         key(48, "\t"); ok("tab moves on", p.focus == .cpu); key(5, "g"); ok("typing searches", deck.tray.query == "g" && p.focus == nil); key(53, "\u{1b}"); ok("escape clears", deck.tray.query.isEmpty && deck.isOpen)
         key(124, ""); ok("arrow enters the icons", deck.tray.focus != nil); key(36, "\r"); ok("return opens an icon", picked.count == 2)
-        for i in 0..<14 { p.focus = [nil, .cpu, .access, .memory][i % 4]; await wait(0.03) }; await wait(1.3); ok("fast switching settles", p.tiles.allSatisfy { $0.frame == PaneMap.place($0.suit, focus: p.focus, rows: p.rows).0 })
+        for i in 0..<14 { p.focus = [nil, .cpu, .network, .memory][i % 4]; await wait(0.03) }; await wait(1.3); ok("fast switching settles", p.tiles.allSatisfy { $0.frame == PaneMap.place($0.suit, focus: p.focus, rows: p.rows).0 })
         mouse(.leftMouseDown, CGPoint(x: 8, y: deck.top + 300)); ok("click beside it closes", !deck.isOpen); await wait(0.8); ok("window is gone", !panel.isVisible)
         print(bad == 0 ? "ALL PANE MOVES PASSED" : "\(bad) FAILED")
     }

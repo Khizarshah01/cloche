@@ -49,7 +49,7 @@ final class DeckPanel: NSPanel {
     /// `anchor` is the icon's centre in screen coordinates.
     func open(from anchor: CGPoint, on screen: NSScreen, showing suit: Suit = .icons) {
         let bar = max(24, screen.frame.maxY - screen.visibleFrame.maxY)
-        let width = min(screen.frame.width, 1160), height = bar + (deck.style == .pane ? PaneMap.height(4) + 70 : Deck.drop + Deck.size.height + 116)
+        let width = min(screen.frame.width, 1160), height = bar + (deck.style == .pane ? PaneMap.height(4, focus: .memory) + 70 : Deck.drop + Deck.size.height + 116)
         let x = min(max(anchor.x - width / 2, screen.frame.minX), screen.frame.maxX - width)
         setFrame(NSRect(x: x, y: screen.frame.maxY - height, width: width, height: height), display: false)
         surface.subviews.first?.frame = surface.bounds
@@ -141,7 +141,7 @@ final class DeckPanel: NSPanel {
         default:
             guard e.modifierFlags.intersection([.command, .control]).isEmpty, let t = e.characters, !t.isEmpty,
                   t.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) && !(0xF700...0xF8FF).contains($0.value) }) else { return }
-            if tray.query.isEmpty, let n = Int(t), let s = Suit(rawValue: n - 1) { return deck.show(s) }
+            if tray.query.isEmpty, let n = Int(t), let s = Suit.allCases.first(where: { $0.rawValue == n - 1 }) { return deck.show(s) }
             // Typing always means looking for an icon.
             if !onIcons { deck.show(.icons) }
             deck.cursor = nil; tray.query += t; tray.refocus()
@@ -285,7 +285,7 @@ final class DeckPanel: NSPanel {
         if let id = tray.held, let b = tray.beads.first(where: { $0.id == id }) { if tray.overBar { onRelease?(b) } else { onReorder?() }; return }
         if let id = tray.pressed { if let i = tray.bead(at: q), tray.beads[i].id == id { onPick?(tray.beads[i], false) }; return }
         guard let a = aimed else { return }
-        let gear = PaneMap.settings(pane.rows)
+        let gear = PaneMap.settings(pane.rows, focus: pane.focus)
         if gear.contains(q), gear.contains(a) { onSettings?(); return }
         guard let s = pane.suit(at: q), s == pane.suit(at: a), s != .icons else { return }
         guard s == pane.focus else { return focus(s) }
@@ -319,7 +319,7 @@ final class DeckPanel: NSPanel {
         default:
             guard e.modifierFlags.intersection([.command, .control]).isEmpty, let t = e.characters, !t.isEmpty,
                   t.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) && !(0xF700...0xF8FF).contains($0.value) }) else { return }
-            if tray.query.isEmpty, let n = Int(t), let s = Suit(rawValue: n - 1) { return focus(s) }
+            if tray.query.isEmpty, let n = Int(t), let s = Suit.allCases.first(where: { $0.rawValue == n - 1 }) { return focus(s) }
             if tray.query.isEmpty, t == " " { return focus(nil) }
             focus(nil); tray.query += t; tray.refocus()
         }

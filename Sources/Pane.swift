@@ -16,8 +16,14 @@ enum PaneMap {
     static func iconsHeight(_ rows: Int) -> CGFloat { CGFloat(rows) * 42 + 16 }
     static func top(_ rows: Int) -> CGFloat { pad + iconsHeight(rows) + gap }
     static func dockY(_ rows: Int) -> CGFloat { top(rows) + region + gap }
-    static func height(_ rows: Int) -> CGFloat { dockY(rows) + dock + pad }
-    static func settings(_ rows: Int) -> CGRect { CGRect(x: width - pad - dock, y: dockY(rows), width: dock, height: dock) }
+    /// Without the access tile nothing is left for the dock but the settings button. That moves up beside Network, and the
+    /// dock only comes out for the chips of an opened tile.
+    private static func tucked(_ focus: Suit?) -> Bool { !Suit.hasAccess && focus == nil }
+    static func height(_ rows: Int, focus: Suit? = nil) -> CGFloat { (tucked(focus) ? top(rows) + region : dockY(rows) + dock) + pad }
+    static func settings(_ rows: Int, focus: Suit? = nil) -> CGRect { CGRect(x: width - pad - dock, y: tucked(focus) ? top(rows) + 198 : dockY(rows), width: dock, height: dock) }
+
+    /// The tiles below the icons, in the order Tab goes round them.
+    static let ring = [Suit.memory, .cpu, .storage, .network] + (Suit.hasAccess ? [.access] : [])
 
     enum Form { case tile, full, chip }
     static func place(_ s: Suit, focus: Suit?, rows: Int) -> (CGRect, Form) {
@@ -28,13 +34,13 @@ enum PaneMap {
             case .memory: return (CGRect(x: pad, y: y, width: 150, height: 176), .tile)
             case .cpu: return (CGRect(x: pad + 158, y: y, width: 150, height: 84), .tile)
             case .storage: return (CGRect(x: pad + 158, y: y + 92, width: 150, height: 84), .tile)
-            case .network: return (CGRect(x: pad, y: y + 184, width: inner, height: 66), .tile)
+            case .network: return (CGRect(x: pad, y: y + 184, width: Suit.hasAccess ? inner : inner - dock - gap, height: 66), .tile)
             default: return (CGRect(x: pad, y: dockY(rows), width: inner - dock - gap, height: dock), .tile)
             }
         }
         if s == focus { return (CGRect(x: pad, y: y, width: inner, height: region), .full) }
-        let others = [Suit.memory, .cpu, .storage, .network, .access].filter { $0 != focus }
-        let w = (inner - dock - gap * 4) / 4
+        let others = ring.filter { $0 != focus }, n = CGFloat(others.count)
+        let w = (inner - dock - gap * n) / n
         return (CGRect(x: pad + CGFloat(others.firstIndex(of: s) ?? 0) * (w + gap), y: dockY(rows), width: w, height: dock), .chip)
     }
 
@@ -81,7 +87,7 @@ final class Pane {
     @ObservationIgnored var home = CGPoint.zero         // the sheet's top left corner when it is at rest
 
     subscript(_ s: Suit) -> PaneTile { tiles[s.rawValue] }
-    var full: CGRect { CGRect(origin: home, size: CGSize(width: PaneMap.width, height: PaneMap.height(rows))) }
+    var full: CGRect { CGRect(origin: home, size: CGSize(width: PaneMap.width, height: PaneMap.height(rows, focus: focus))) }
 
     func open(from origin: CGPoint, home: CGPoint, on suit: Suit?) {
         self.home = home; focus = suit == .icons ? nil : suit; isOpen = true; clock = 0; content = 0; pointer = nil
@@ -142,7 +148,7 @@ final class Pane {
     /// A place inside the opened tile.
     func inside(_ q: CGPoint) -> CGPoint { CGPoint(x: q.x - PaneMap.pad, y: q.y - PaneMap.top(rows)) }
     func cycle(_ by: Int) {
-        let ring: [Suit?] = [nil, .memory, .cpu, .storage, .network, .access], i = ring.firstIndex(of: focus) ?? 0
+        let ring: [Suit?] = [nil] + PaneMap.ring, i = ring.firstIndex(of: focus) ?? 0
         focus = ring[(i + by + ring.count) % ring.count]
     }
 }
