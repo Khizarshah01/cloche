@@ -38,9 +38,28 @@ extension Cloche {
     /// Every icon back in the menu bar, macOS's own alert back, and nothing hidden again. False when macOS refused.
     func putBack() -> Bool {
         unfolded = true                     // from here on nothing gets hidden again
-        panel.dismiss()
-        let icons = switches.restoreAll(); access.standDown()
-        return icons && switches.ledger.isEmpty
+        panel?.dismiss()
+        return verifiedRestore()
+    }
+
+    /// Both halves of putting everything back — each tried, each verified by reading the system settings after
+    /// writing, and every icon we hid allowed again. Ledgers survive a failure, so a later attempt can finish.
+    func verifiedRestore() -> Bool {
+        let icons = switches.restoreAll()
+        let alerts = access.standDown()
+        guard icons, alerts else { return false }
+        let owed = switches.ledger
+        guard !owed.isEmpty else { return true }            // nothing owed: an unreadable list is not a failure
+        guard let doc = switches.read() else { return false }
+        // An entry macOS has dropped from the list entirely can no longer be switched back; it doesn't count.
+        return owed.allSatisfy { owner in doc.entries.first(where: { $0.owner == owner })?.allowed ?? true }
+    }
+
+    /// The bundle was trashed or deleted while Cloche runs. Everything goes back — verified — and only then may
+    /// Cloche stop; a failed restoration never terminates, and Cloche keeps running with its ledgers intact.
+    func homeGone() {
+        if putBack() { NSApp.terminate(nil); return }
+        if surfaceRestorationFailure() { NSApp.terminate(nil) }
     }
     func askToRemove() {
         let a = NSAlert(); a.messageText = "Remove Cloche from this Mac?"

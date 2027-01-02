@@ -81,7 +81,11 @@ final class SwitchList {
     static let folder = URL(fileURLWithPath: NSHomeDirectory())
         .appendingPathComponent("Library/Group Containers/group.com.apple.controlcenter/Library/Preferences")
     private static let file = folder.appendingPathComponent("group.com.apple.controlcenter.plist")
+    #if DEMO
+    static let domain = "com.khizar.cloche.demo.switches.\(getpid())" as CFString       // tests never touch the real list
+    #else
     private static let domain = file.deletingPathExtension().path as CFString
+    #endif
     private static let key = "trackedApplications" as CFString
     private let defaults = UserDefaults.standard
     private var scoped: URL?
@@ -103,6 +107,9 @@ final class SwitchList {
 
     /// Cloche asks for the folder itself rather than probing it, so macOS never shows a surprise prompt.
     var hasFolder: Bool { defaults.data(forKey: "folderBookmark") != nil && read() != nil }
+
+    /// Hiding an icon needs both permissions, freshly checked; putting one back never does.
+    private func canWrite() -> Bool { Trust.granted && hasFolder }
 
     func requestFolder(_ done: @escaping (Bool) -> Void) {
         let panel = NSOpenPanel()
@@ -152,6 +159,8 @@ final class SwitchList {
         var changes: [String: Bool] = [:]
         for o in want where state[o] == true { changes[o] = false }
         for o in mine.subtracting(want) where state[o] == false { changes[o] = true }
+        // Turning a switch off is a privileged write: re-check permission right before it. Restores always go through.
+        if changes.contains(where: { !$0.value }), !canWrite() { return false }
         let off = changes.filter { !$0.value }.map(\.key)
         ledger = mine.union(off)
         guard write(changes, in: doc) else { return false }
@@ -165,7 +174,7 @@ final class SwitchList {
     /// macOS keeps no switch for the small icon that stands in for the capsule. Give it one, so it can be turned off.
     @discardableResult
     func adoptPill() -> Bool {
-        guard let data = read()?.adding(Pill.agent) else { return false }
+        guard canWrite(), let data = read()?.adding(Pill.agent) else { return false }
         CFPreferencesSetValue(Self.key, data as CFData, Self.domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
         return CFPreferencesSynchronize(Self.domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
     }
@@ -173,15 +182,15 @@ final class SwitchList {
     /// Points an app's switch at the app itself when macOS has it on some other copy.
     @discardableResult
     func mend(_ bundleID: String) -> Bool {
-        guard !bundleID.hasPrefix("com.apple."), let doc = read(), let o = doc.owner(of: bundleID), o == bundleID, ledger.contains(o),
+        guard canWrite(), !bundleID.hasPrefix("com.apple."), let doc = read(), let o = doc.owner(of: bundleID), o == bundleID, ledger.contains(o),
               let data = doc.mended(o) else { return false }
         CFPreferencesSetValue(Self.key, data as CFData, Self.domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
         return CFPreferencesSynchronize(Self.domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
     }
 
-    /// Shows one hidden icon for a moment so its window can open under it.
+    /// Shows one hidden icon for a moment so its window can open under it. Re-hiding (`on == false`) re-checks permission.
     func lend(_ bundleID: String, _ on: Bool) -> Bool {
-        guard let doc = read(), let o = doc.owner(of: bundleID), ledger.contains(o) else { return false }
+        guard on || canWrite(), let doc = read(), let o = doc.owner(of: bundleID), ledger.contains(o) else { return false }
         return write([o: on], in: doc)
     }
 
