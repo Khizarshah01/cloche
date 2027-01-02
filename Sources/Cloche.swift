@@ -31,6 +31,8 @@ final class Cloche: NSObject, NSApplicationDelegate {
     @ObservationIgnored private var owners: [String: String] = [:]     // which app's switch covers an icon
     private var checking: DispatchWorkItem?
     private var nudges: [String: Int] = [:]
+    /// Apps whose icon ignores a press even when it is in the bar: it waits for a real mouse.
+    private var deaf = Set<String>()
 
     // MARK: Life
 
@@ -490,8 +492,10 @@ final class Cloche: NSObject, NSApplicationDelegate {
         let main = NSScreen.screens.first?.frame.maxY ?? 0
         let bars = NSScreen.screens.map { CGRect(x: $0.frame.minX, y: main - $0.frame.maxY, width: $0.frame.width, height: 40) }
         let dome = icon.item.button?.window?.frame.midX ?? 0
+        let hopeless = deaf.contains(x.bundleID)
         Extras.queue.async { [weak self] in
             if let ids = Extras.pressAndWatch(x) { return Extras.tuck(ids, of: x.pid, under: dome, within: bars) }
+            if hopeless { return DispatchQueue.main.async { self?.openApp(x) } }
             let lent = DispatchQueue.main.sync { () -> Bool in
                 guard let self else { return false }
                 self.lending = true
@@ -508,10 +512,15 @@ final class Cloche: NSObject, NSApplicationDelegate {
                 guard let self else { return }
                 if lent { _ = self.switches.lend(x.bundleID, false) }
                 self.lending = false
-                if let copy { self.show(copy) } else if !opened { NSRunningApplication(processIdentifier: x.pid)?.activate() }
+                if let copy { self.show(copy) } else if !opened { self.deaf.insert(x.bundleID); self.openApp(x) }
                 self.sync()
             }
         }
+    }
+
+    /// Like a click in the Dock: brings the app forward and lets it reopen its window.
+    private func openApp(_ x: Extra) {
+        if let u = NSRunningApplication(processIdentifier: x.pid)?.bundleURL { NSWorkspace.shared.openApplication(at: u, configuration: .init()) }
     }
 
     private func options(for bead: Bead, _ x: Extra) {
@@ -519,8 +528,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
         menu.addItem(Act(L("Keep in Menu Bar")) { [weak self] in self?.keep(x.bundleID, true) })
         menu.addItem(.separator())
         menu.addItem(Act(L("Open %@", bead.name)) { [weak self] in
-            self?.panel.dismiss()
-            if let u = NSRunningApplication(processIdentifier: x.pid)?.bundleURL { NSWorkspace.shared.openApplication(at: u, configuration: .init()) }
+            self?.panel.dismiss(); self?.openApp(x)
         })
         menu.addItem(Act(L("Quit %@", bead.name)) { NSRunningApplication(processIdentifier: x.pid)?.terminate() })
         chosen = nil
