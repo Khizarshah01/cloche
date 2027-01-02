@@ -45,7 +45,8 @@ final class Cloche: NSObject, NSApplicationDelegate {
         icon = BarIcon()
         icon.item.button?.target = self
         icon.item.button?.action = #selector(iconPressed)
-        icon.item.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
+        // The right button acts on release: a menu opened while it is down makes the icon miss the next right-click.
+        icon.item.button?.sendAction(on: [.leftMouseDown, .rightMouseUp])
 
         panel = DeckPanel(vitals: vitals, access: access)
         panel.onPick = { [weak self] in self?.pick($0, secondary: $1) }
@@ -320,7 +321,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
     // MARK: Opening
 
     @objc private func iconPressed() {
-        if NSApp.currentEvent?.type == .rightMouseDown || NSApp.currentEvent?.modifierFlags.contains(.control) == true { return showMenu() }
+        if NSApp.currentEvent?.type == .rightMouseUp || NSApp.currentEvent?.modifierFlags.contains(.control) == true { return showMenu() }
         // The click that closed the deck is the same click that lands here.
         if Date().timeIntervalSince(panel.closedAt) < 0.3 { return }
         toggle(byMouse: true)
@@ -553,8 +554,10 @@ final class Cloche: NSObject, NSApplicationDelegate {
         menu.addItem(Act(ready ? L("Settings…") : L("Finish Setup…")) { [weak self] in self?.showWindow() })
         menu.addItem(.separator())
         menu.addItem(Act(L("Quit Cloche")) { NSApp.terminate(nil) })
-        guard let b = icon.item.button else { return }
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: b.bounds.maxY + 6), in: b)
+        // As the icon's own menu, macOS lets go of the icon when it closes. Popped up by hand, the icon stayed lit and missed the next click.
+        icon.item.menu = menu
+        icon.item.button?.performClick(nil)
+        icon.item.menu = nil
     }
 
     /// Setup and settings differ in height; without this the taller one runs off a laptop's screen.
