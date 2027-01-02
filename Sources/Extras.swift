@@ -3,6 +3,11 @@ import ApplicationServices
 
 /// macOS 27.3 split Accessibility into "all apps" and "chosen apps". Cloche reads every app's icon, so it needs the first.
 enum Trust {
+    #if DEMO
+    /// Test build only: pretend the Accessibility permission is granted or revoked.
+    static var forced: Bool?
+    #endif
+
     private static func symbol(_ n: String) -> String? {
         guard let s = dlsym(UnsafeMutableRawPointer(bitPattern: -2), n) else { return nil }
         return s.load(as: CFString?.self) as String?
@@ -12,7 +17,12 @@ enum Trust {
         if let k = symbol("kAXTrustedCheckOptionTargetBundleIdentifier"), let v = symbol("kAXTrustedCheckTargetAllApplications") { o[k] = v }
         return o as CFDictionary
     }
-    static var granted: Bool { AXIsProcessTrustedWithOptions(options(prompt: false)) }
+    static var granted: Bool {
+        #if DEMO
+        if let forced { return forced }
+        #endif
+        return AXIsProcessTrustedWithOptions(options(prompt: false))
+    }
     static func request() {
         _ = AXIsProcessTrustedWithOptions(options(prompt: true))
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)

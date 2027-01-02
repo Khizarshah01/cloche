@@ -48,13 +48,16 @@ final class Access {
     func pretend(_ list: [Client], known k: Set<String>, quiet q: Bool) { timer?.invalidate(); timer = nil; clients = list; known = k; quiet = q }
     #endif
 
+    /// Don't change the system while we can't verify what we see; showing the alert again never needs a check.
+    private nonisolated func canWrite() -> Bool { Trust.granted }
+
     /// Calls back with false when macOS refused, which means Cloche hasn't been allowed to change that file yet.
     func setQuiet(_ on: Bool, _ done: @escaping @MainActor (Bool) -> Void) {
         guard !working else { return }
         working = true
         let ids = clients.map(\.id)
         Self.queue.async { [weak self] in
-            let ok = on ? Pill.hush(ids) : Pill.restore()
+            let ok = on ? ((self?.canWrite() ?? false) && Pill.hush(ids)) : Pill.restore()
             DispatchQueue.main.async { MainActor.assumeIsolated {
                 guard let self else { return }
                 self.working = false
@@ -67,7 +70,7 @@ final class Access {
     func trust(_ c: Client, _ on: Bool) {
         guard quiet else { return }
         Self.queue.async { [weak self] in
-            let ok = on ? Pill.hush([c.id]) : Pill.restore([c.id])
+            let ok = on ? ((self?.canWrite() ?? false) && Pill.hush([c.id])) : Pill.restore([c.id])
             DispatchQueue.main.async { MainActor.assumeIsolated {
                 guard let self, ok else { return }
                 if on { self.known.insert(c.id) } else { self.known.remove(c.id) }
@@ -84,12 +87,14 @@ final class Access {
         guard quiet else { return }
         let ids = known.sorted()
         Self.queue.async { [weak self] in
+            // Don't re-hide the capsule when Accessibility was revoked; the quit-time restore already put it back.
+            guard let self, self.canWrite() else { return }
             guard !Pill.hush(ids), Pill.saved() != nil else { return }
             _ = Pill.restore()
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.quiet = false; self?.save() } }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.quiet = false; self.save() } }
         }
     }
-    func standDown() { Self.queue.sync { _ = Pill.restore() } }
+    @discardableResult func standDown() -> Bool { Self.queue.sync { Pill.restore() } }
 }
 
 /// macOS's list of apps whose capsule is hidden: the same list System Settings changes, app by app.
@@ -98,7 +103,7 @@ enum Pill {
     static let file = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Preferences/com.apple.universalaccess.plist")
     private static let source = "com.apple.universalaccess"
     #if DEMO
-    static let domain = "com.khizar.cloche.fixture"                                   // tests never touch the real list
+    static let domain = "com.khizar.cloche.demo.alerts.\(getpid())"                    // tests never touch the real list
     #else
     static let domain = source
     #endif
@@ -158,6 +163,7 @@ enum Pill {
     }
     static func restore(_ only: [String]? = nil) -> Bool {
         let mine = ledger.filter { only?.contains($0) ?? true }
+        guard !mine.isEmpty else { return true }          // nothing owed: an unreadable list is not a failure
         guard let now = saved() else { return false }
         let out = mine.filter(now.contains)
         guard out.isEmpty || write(out, false) else { return false }

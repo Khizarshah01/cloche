@@ -12,6 +12,7 @@ final class Cloche: NSObject, NSApplicationDelegate {
     @ObservationIgnored let vitals = Vitals()
     @ObservationIgnored let access = Access()
     @ObservationIgnored private var pillWatch: Timer?
+    @ObservationIgnored private var accessWatch: Timer?
     @ObservationIgnored private var window: NSWindow?
     @ObservationIgnored private var extras: [String: Extra] = [:]
     @ObservationIgnored private var found: [Bead] = []
@@ -78,9 +79,9 @@ final class Cloche: NSObject, NSApplicationDelegate {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main, using: again)
         DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main, using: again)
         registerHotKey()
-        Pill.reopen(); access.resume(); access.read(); watchPill()
+        Pill.reopen(); access.resume(); access.read(); watchPill(); watchAccess()
         #if !DEMO
-        home = Home { [weak self] in guard let self else { return }; _ = putBack(); NSApp.terminate(nil) }
+        home = Home { [weak self] in guard let self else { return }; self.homeGone() }
         #endif
         checkAccess()
         icon.set(level: ready ? 0.6 : 0.15)
@@ -90,7 +91,39 @@ final class Cloche: NSObject, NSApplicationDelegate {
     @ObservationIgnored var home: Home?
 
     @ObservationIgnored var removed = false
-    func applicationWillTerminate(_ n: Notification) { if removed { return }; switches.restoreAll(); access.standDown() }
+    /// Set when a restoration attempt failed and was surfaced to the user; reset when access is back.
+    @ObservationIgnored private(set) var restorationFailed = false
+    /// Set once a quit's restoration verified, so willTerminate doesn't repeat the whole pass.
+    @ObservationIgnored private var restoredOnQuit = false
+    func applicationWillTerminate(_ n: Notification) { if removed || restoredOnQuit { return }; _ = verifiedRestore() }
+    /// Verified restoration happens here, while termination can still be cancelled; willTerminate is only a last-ditch pass.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if removed { return .terminateNow }
+        if verifiedRestore() { restoredOnQuit = true; restorationFailed = false; return .terminateNow }
+        restorationFailed = true
+        #if !DEMO
+        // Never block the terminate path itself (logout/power-off show no UI): cancel, then offer a retry afterwards.
+        DispatchQueue.main.async { MainActor.assumeIsolated { self.quitRestorationAlert() } }
+        #endif
+        return .terminateCancel
+    }
+    #if !DEMO
+    /// The quit was cancelled because restoration failed; offer one verified retry, which quits again if it works.
+    private func quitRestorationAlert(_ attempt: Int = 0) {
+        guard attempt < 5 else { return }
+        guard NSApp.modalWindow == nil, !(panel?.busy ?? false) else {
+            // A panel or modal is up; try again shortly instead of dropping the alert in silence.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated { self.quitRestorationAlert(attempt + 1) } }
+            return
+        }
+        NSApp.activate()
+        let a = NSAlert()
+        a.messageText = "Cloche couldn’t put everything back"
+        a.informativeText = "macOS refused to restore some settings before quitting. Try again; if it still fails, turn hidden icons back on in System Settings › Menu Bar and the access alert in Privacy & Security, then quit Cloche again."
+        a.addButton(withTitle: "Try Again"); a.addButton(withTitle: "Keep Cloche Running")
+        if a.runModal() == .alertFirstButtonReturn, verifiedRestore() { NSApp.terminate(nil) }
+    }
+    #endif
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { showWindow(); return false }
 
     func checkAccess() {
@@ -98,15 +131,52 @@ final class Cloche: NSObject, NSApplicationDelegate {
         if posing { return }
         #endif
         let was = ready
-        let t = Trust.granted, f = folder || switches.hasFolder
+        let t = Trust.granted, f = switches.hasFolder      // fresh read: a revoked folder grant must be noticed
         if t != trusted { trusted = t }
         if f != folder { folder = f }
         if ready != was {
             recentre()
-            if ready { sync() } else { switches.restoreAll(); icon?.set(level: 0.15) }
+            if ready { restorationFailed = false; sync() } else { lostAccess() }
         }
     }
     func askForFolder() { switches.requestFolder { [weak self] ok in self?.folder = ok; self?.trusted = false; self?.checkAccess() } }
+
+    /// Permissions can be revoked while Cloche runs, and `ready` is only as fresh as the last check. Watch lightly, app-wide.
+    /// Default run-loop mode only, so it never fires while a menu or modal session is tracking.
+    func watchAccess() {
+        accessWatch?.invalidate(); accessWatch = nil
+        #if !DEMO
+        let t = Timer(timeInterval: 3, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.checkAccess() } }
+        t.tolerance = 1; RunLoop.main.add(t, forMode: .default); accessWatch = t
+        #endif
+    }
+
+    /// A required permission went away: hide-writes stop at the write sites (they re-check), then try — and verify — putting everything back.
+    private func lostAccess() {
+        icon?.set(level: 0.15)
+        guard !verifiedRestore() else { return }
+        if !restorationFailed { _ = surfaceRestorationFailure() }
+    }
+
+    /// Says out loud that restoration did not complete, and offers one verified retry. True only when the retry worked.
+    func surfaceRestorationFailure(_ attempt: Int = 0) -> Bool {
+        restorationFailed = true
+        #if !DEMO
+        if NSApp.modalWindow != nil || (panel?.busy ?? false) {
+            // A modal or menu is up; try again shortly instead of dropping the alert in silence.
+            if attempt < 5 { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated { _ = self.surfaceRestorationFailure(attempt + 1) } } }
+            return false
+        }
+        NSApp.activate()
+        let a = NSAlert()
+        a.messageText = "Cloche couldn’t put everything back"
+        a.informativeText = "macOS refused to restore some settings. Try again; if it still fails, turn hidden icons back on in System Settings › Menu Bar and the access alert in Privacy & Security, then quit or trash Cloche."
+        a.addButton(withTitle: "Try Again"); a.addButton(withTitle: "Keep Cloche Running")
+        return a.runModal() == .alertFirstButtonReturn && verifiedRestore()
+        #else
+        return verifiedRestore()               // the “Try Again” press, without a panel off-screen
+        #endif
+    }
 
     // MARK: Finding and hiding
 
@@ -526,7 +596,9 @@ final class Cloche: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         menu.addItem(Act("Quit Cloche") { NSApp.terminate(nil) })
         guard let b = icon.item.button else { return }
+        panel?.busy = true                      // the status menu tracks like any other menu; keep alerts out of it
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: b.bounds.maxY + 6), in: b)
+        panel?.busy = false
     }
 
     /// Setup and settings differ in height; without this the taller one runs off a laptop's screen.

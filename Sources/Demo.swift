@@ -27,6 +27,7 @@ import SwiftUI
         DeckPanel.dark = CGDisplayIsAsleep(CGMainDisplayID()) != 0; if DeckPanel.dark { print("the display is off: own clock, off-screen pictures") }
         if CommandLine.arguments.dropFirst().first == "moves" { selfTest() }
         if CommandLine.arguments.dropFirst().first == "leave" { leaveTest(); return }
+        if CommandLine.arguments.dropFirst().first == "guard" { guardTest(cloche); exit(0) }
         Task { @MainActor in
             await wait(0.8)
             if CommandLine.arguments.contains("--button"), let w = NSApp.windows.first(where: { $0.title == "Cloche" && $0.frame.width > 400 }) {
@@ -216,6 +217,128 @@ import SwiftUI
         mouse(.leftMouseDown, CGPoint(x: 8, y: deck.top + 300)); ok("click beside it closes", !deck.isOpen); await wait(0.8); ok("window is gone", !panel.isVisible)
         print(bad == 0 ? "ALL PANE MOVES PASSED" : "\(bad) FAILED")
     }
+    /// Quit, Trash and revocation paths, on made-up settings files: restoration must be verified, a failure must
+    /// cancel the quit, and revocation must stop hide-writes and put everything back.
+    static func guardTest(_ cloche: Cloche) {
+        // Clean any earlier run first too: a failed precondition traps and skips defer.
+        UserDefaults.standard.removeObject(forKey: "ledger"); UserDefaults.standard.removeObject(forKey: "hushed")
+        UserDefaults.standard.removeObject(forKey: "folderBookmark"); UserDefaults.standard.synchronize()
+        UserDefaults.standard.removePersistentDomain(forName: SwitchList.domain as String)
+        UserDefaults.standard.removePersistentDomain(forName: Pill.domain)
+        Trust.forced = nil
+
+        let domain = SwitchList.domain
+        func seed(_ data: Data?) {
+            CFPreferencesSetValue("trackedApplications" as CFString, data as CFData?, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+            precondition(CFPreferencesSynchronize(domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost))
+        }
+        func encoded(_ list: [Any]) -> Data { try! PropertyListSerialization.data(fromPropertyList: list, format: .binary, options: 0) }
+        let a = ["bundle": ["_0": "a.app"]], b = ["bundle": ["_0": "b.app"]]
+        func initial() -> Data { encoded([a, ["isAllowed": true, "menuItemLocations": [a]], b, ["isAllowed": true, "menuItemLocations": [b]]]) }
+        func hidden() -> Data { encoded([a, ["isAllowed": false, "menuItemLocations": [a]], b, ["isAllowed": true, "menuItemLocations": [b]]]) }
+        seed(initial())
+        let fixture = UserDefaults(suiteName: Pill.domain)!
+        func alerts(_ value: Any?) {
+            if let value { fixture.set(value, forKey: Pill.key) } else { fixture.removeObject(forKey: Pill.key) }
+            precondition(fixture.synchronize())
+        }
+        alerts(["existing"])
+        // SwitchList.hasFolder needs a bookmark plus a readable list; both point at fixtures here.
+        UserDefaults.standard.set(try! URL(fileURLWithPath: NSTemporaryDirectory()).bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil), forKey: "folderBookmark")
+        defer {
+            seed(nil); alerts(nil)
+            UserDefaults.standard.removePersistentDomain(forName: SwitchList.domain as String)
+            UserDefaults.standard.removePersistentDomain(forName: Pill.domain)
+            UserDefaults.standard.removeObject(forKey: "ledger"); UserDefaults.standard.removeObject(forKey: "hushed")
+            UserDefaults.standard.removeObject(forKey: "folderBookmark"); UserDefaults.standard.synchronize()
+            Trust.forced = nil
+        }
+
+        let switches = cloche.switches
+        func allowed(_ owner: String) -> Bool? { switches.read()?.entries.first { $0.owner == owner }?.allowed }
+        func hushed() -> [String] { UserDefaults.standard.stringArray(forKey: "hushed") ?? [] }
+
+        // Setup finished. (Set the flags directly: checkAccess() flipping to ready would call sync(), and the
+        // scanned took() needs the panel/icon that only exist after app.run() — this test runs before that.)
+        Trust.forced = true; cloche.trusted = true; cloche.folder = true
+        precondition(cloche.ready)
+
+        // Cloche hid one icon and the alert for one app.
+        precondition(switches.apply(hidden: ["a.app"]) && Pill.hush(["x.new"]))
+        precondition(allowed("a.app") == false && switches.ledger.contains("a.app") && Pill.saved() == ["existing", "x.new"])
+
+        // Quitting restores everything, verified, and allows the termination.
+        precondition(cloche.applicationShouldTerminate(NSApp) == .terminateNow)
+        precondition(allowed("a.app") == true && switches.ledger.isEmpty && Pill.saved() == ["existing"] && !cloche.restorationFailed)
+
+        // When macOS refuses the alert-list write, the quit is cancelled and the alert ledger survives for a retry.
+        precondition(switches.apply(hidden: ["a.app"]) && Pill.hush(["x.new"]))
+        alerts(Data([0]))                                   // unreadable: Pill.restore() must fail
+        precondition(cloche.applicationShouldTerminate(NSApp) == .terminateCancel)
+        precondition(cloche.restorationFailed && allowed("a.app") == true && switches.ledger.isEmpty && hushed().contains("x.new") && Pill.saved() == nil)
+        // Repairing the alert list lets a fresh quit succeed.
+        alerts(["existing", "x.new"])
+        precondition(cloche.applicationShouldTerminate(NSApp) == .terminateNow && Pill.saved() == ["existing"])
+
+        // Trash: the restoration homeGone() gates on is verified; a refused switch-list write keeps the icon ledger.
+        precondition(switches.apply(hidden: ["a.app"]) && Pill.hush(["y.new"]))
+        seed(Data([0]))                                     // unreadable: restoreAll() must fail
+        // The icon half fails and keeps its ledger; the alert half still got restored.
+        precondition(!cloche.putBack() && switches.ledger.contains("a.app") && Pill.saved() == ["existing"])
+        seed(hidden())
+        precondition(cloche.putBack() && allowed("a.app") == true && switches.ledger.isEmpty && Pill.saved() == ["existing"])
+
+        // Nothing owed on the alert list: an unreadable alert file must not block quitting.
+        alerts(Data([0]))
+        precondition(cloche.applicationShouldTerminate(NSApp) == .terminateNow)
+        alerts(["existing"])
+
+        // A switch macOS has dropped from the list entirely can't be verified; it must not block quitting either.
+        UserDefaults.standard.set(["gone.app"], forKey: "ledger"); UserDefaults.standard.synchronize()
+        precondition(cloche.applicationShouldTerminate(NSApp) == .terminateNow)
+        UserDefaults.standard.removeObject(forKey: "ledger"); UserDefaults.standard.synchronize()
+
+        // Nothing owed on the icon list either: an unreadable switch list must not block quitting or the Trash exit.
+        seed(Data([0]))
+        precondition(cloche.applicationShouldTerminate(NSApp) == .terminateNow && cloche.putBack())
+        seed(initial())
+
+        // Quitting mid-setup (nothing granted, nothing hidden) must work too.
+        Trust.forced = false; cloche.trusted = false; cloche.folder = false
+        precondition(!cloche.ready && cloche.applicationShouldTerminate(NSApp) == .terminateNow)
+        Trust.forced = true; cloche.trusted = true; cloche.folder = true
+        precondition(cloche.ready)
+
+        // Revocation while running: icons and alert are put back, verified, and hide-writes stop at the write site.
+        precondition(switches.apply(hidden: ["a.app"]) && Pill.hush(["z.new"]))
+        Trust.forced = false
+        cloche.checkAccess()                                // what watchAccess() calls every few seconds
+        precondition(!cloche.ready && allowed("a.app") == true && Pill.saved() == ["existing"] && !cloche.restorationFailed)
+        UserDefaults.standard.set(["a.app"], forKey: "ledger"); UserDefaults.standard.synchronize()   // a.app is still ours and hidden
+        precondition(!switches.apply(hidden: ["b.app"]) && allowed("b.app") == true && !switches.ledger.contains("b.app"))   // hide refused
+        precondition(!switches.lend("a.app", false))                                                               // re-hide refused
+        precondition(switches.lend("a.app", true) && allowed("a.app") == true)                                    // show allowed
+
+        // A revocation whose restoration fails is surfaced once, and the alert ledger survives.
+        Trust.forced = true; cloche.trusted = true          // re-grant without checkAccess, to stay off sync()/took()
+        precondition(cloche.ready && !cloche.restorationFailed)
+        precondition(switches.apply(hidden: ["b.app"]) && Pill.hush(["w.new"]))
+        alerts(Data([0]))
+        Trust.forced = false
+        cloche.checkAccess()
+        precondition(!cloche.ready && cloche.restorationFailed && allowed("b.app") == true && hushed().contains("w.new"))
+        // The recorded ledgers can still finish the job once the alert list is readable again.
+        alerts(["existing", "w.new"])
+        precondition(cloche.verifiedRestore() && Pill.saved() == ["existing"])
+        // Re-granting through checkAccess clears the surfaced flag. Last step: nothing after this may pump the
+        // main queue, or the took() that sync() queued would run without a panel.
+        Trust.forced = true
+        cloche.checkAccess()
+        precondition(cloche.ready && !cloche.restorationFailed)
+
+        print("GUARD PASSED")
+    }
+
     static func selfTest() {
         func b(_ s: String) -> [String: Any] { ["bundle": ["_0": s]] }
         let list: [Any] = [b("a.app"), ["isAllowed": true, "menuItemLocations": [b("a.app"), b("a.helper")], "x": 7],
